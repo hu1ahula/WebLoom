@@ -1,0 +1,8 @@
+# Vite 构建与本地配置
+/dist/
+/.vite/
+*.local
+
+# Playwright 测试产物
+/test-results/
+/playwright-report/

@@ -1,0 +1,63 @@
+{
+  "metadata": {
+    "taskId": "webscraper-ajax-laptops"
+  },
+  "instruction": {
+    "name": "Web Scraper 笔记本电脑商品采集",
+    "goal": "采集笔记本电脑分类中按网站默认顺序展示的不同商品，获取每件商品的完整名称、价格、描述、评分、评论数量、主图地址和详情页地址。",
+    "entryURLs": [
+      "https://webscraper.io/test-sites/e-commerce/ajax/computers/laptops"
+    ],
+    "allowedHosts": ["webscraper.io"],
+    "scope": "仅采集该测试商店笔记本电脑分类中的商品及其对应详情，不采集其他分类、推荐商品或其他测试商店的数据。图片只记录地址，不下载文件。",
+    "strategy": "自主识别商品列表和后续商品的加载方式。按展示顺序处理商品，列表信息缺失或截断时从对应详情页核实。以详情页地址区分商品，同名但详情页地址不同的商品分别保留。分批提交已核实的记录，来源使用实际采集页面地址。",
+    "completionCriteria": "无法核实必填字段时跳过该商品并说明原因，不用后续商品替代。结束时报告已检查、已提交和跳过的数量，以及停止原因。遇到登录、验证或访问受限时停止并说明。"
+  },
+  "parameters": {},
+  "output": {
+    "datasetId": "webscraper_laptops",
+    "recordDescription": "每件笔记本电脑商品一条记录。",
+    "jsonSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "完整商品名称" },
+        "price": { "type": "number", "description": "商品展示售价，单位为美元" },
+        "description": { "type": "string", "minLength": 1, "description": "商品描述及规格原文" },
+        "rating": { "type": "integer", "description": "商品星级评分" },
+        "reviewCount": { "type": "integer", "description": "商品评论总数" },
+        "imageURL": { "type": "string", "minLength": 1, "description": "商品主图的绝对 URL" },
+        "detailURL": { "type": "string", "minLength": 1, "description": "商品详情页的绝对 URL" }
+      },
+      "required": ["name", "price", "description", "rating", "reviewCount", "imageURL", "detailURL"]
+    },
+    "acquisition": {
+      "name": "读取商品完整标题，避免使用带省略号的截断名称。",
+      "price": "读取该商品默认展示的售价，去掉货币符号和千位分隔符，保留原有小数，不做汇率换算。",
+      "description": "读取网站提供的完整商品描述，保留原文，不翻译、不改写、不补充推测的规格。",
+      "rating": "读取商品明确标示的评分数值或已点亮的星数，不将评论数量用作评分，缺失时不猜测为零。",
+      "reviewCount": "读取该商品评论数量标识中的整数，网站明确显示零条评论时记录 0。",
+      "imageURL": "读取该商品实际展示的主图地址，将相对地址按所在页面解析为完整的 HTTP(S) 地址。",
+      "detailURL": "读取该商品实际对应的详情链接，将相对地址按所在页面解析为完整的 HTTP(S) 地址，不根据序号推算。"
+    }
+  },
+  "capabilities": {
+    "browser": {
+      "enabled": true,
+      "snapshotMode": "none"
+    },
+    "tools": ["submit_records"],
+    "skills": []
+  },
+  "model": {
+    "profile": "default-model",
+    "thinkingLevel": "off"
+  },
+  "limits": {
+    "maxRecords": 0,
+    "timeoutSeconds": 300,
+    "maxTurns": 40,
+    "maxTokens": 0
+  },
+  "checkpoint": null
+}

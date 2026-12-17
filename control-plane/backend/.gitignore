@@ -1,0 +1,12 @@
+# 独立部署配置及其本地副本
+/config.yaml*
+/config.yml*
+/config.*.yaml*
+/config.*.yml*
+
+# 执行归档和本地构建
+/runs/
+/data/
+/bin/
+/server
+*.out

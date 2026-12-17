@@ -1,0 +1,55 @@
+# 复制本文件为 config/config.yaml，并将同目录的 .env.example 复制为 .env。
+# 敏感字段只接受完整的 ${变量名}。同名进程环境变量优先，包括显式空值。
+database:
+  host: 127.0.0.1
+  port: 5432
+  name: crawler
+  user: crawler
+  password: '${DB_PASSWORD}'
+  sslmode: disable  # 远程数据库建议使用 verify-full
+  maxConnections: 10  # 每个 Go 服务各自的连接池上限
+
+kafka:
+  brokers: ['127.0.0.1:9092']
+  topic: crawler.records  # 核对现有 Topic，启动器不会创建 Topic
+
+browser:
+  cdpEndpoint: '${BROWSER_CDP_ENDPOINT}'
+
+models:
+  - id: deepseek-flash
+    baseURL: https://api.deepseek.com/v1
+    apiKey: '${DEEPSEEK_API_KEY}'
+
+controlPlane:
+  listen: 127.0.0.1:8080  # 无 API 认证，仅允许本机回环监听
+  runsDir: ./control-plane/backend/runs  # 相对工作区根目录，沿用已有归档
+  scheduler:
+    cronEnabled: false
+    timezone: Asia/Shanghai
+    maxConcurrency: 2
+    pollInterval: 1s
+
+worker:
+  image: crawl-worker:0.6.0
+  network: bridge
+  cpu: 1
+  memoryMB: 1024
+  recordSink: kafka  # kafka 启动两个服务；local 只启控制平台，结果仅写 JSONL
+  kafkaLoopbackHost: host.docker.internal  # 仅 Worker 使用；不需映射时填 ''
+
+dataSink:
+  # 默认与控制平台共用账号。使用独立账号时保留原权限并单独指定密码：
+  # database:
+  #   user: crawler_sink
+  #   password: '${SINK_DB_PASSWORD}'
+  #   maxConnections: 8
+  groupId: crawler-data-sink  # 沿用原消费组，换组可能重放历史消息
+  deadLetterTopic: ''
+  maxFetchBytes: 4194304
+  maxConcurrentPartitions: 4
+  maxInFlightBatches: 8
+  startupTimeout: 15s
+  shutdownTimeout: 20s
+  retryInitial: 500ms
+  retryMax: 30s

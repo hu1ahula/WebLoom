@@ -1,0 +1,5 @@
+# Send only runtime sources and the locked dependency manifest to the builder.
+**
+!package.json
+!package-lock.json
+!src/*.ts

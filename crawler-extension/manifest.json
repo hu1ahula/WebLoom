@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "采集对话 · Crawler Studio",
+  "version": "0.1.0",
+  "description": "与 AI 一起操作真实网页，标记感兴趣的内容，讨论并验证采集模板。",
+  "minimum_chrome_version": "120",
+  "incognito": "split",
+  "permissions": ["activeTab", "storage", "sidePanel", "debugger"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": {"service_worker": "background.js", "type": "module"},
+  "action": {"default_title": "打开采集对话"},
+  "side_panel": {"default_path": "sidepanel.html"},
+  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"}
+}

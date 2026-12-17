@@ -1,0 +1,11 @@
+# 独立部署配置及其本地副本
+/config.yaml*
+/config.yml*
+/config.*.yaml*
+/config.*.yml*
+
+# 本地数据和服务二进制
+/data/
+/bin/
+/server
+/data-sink

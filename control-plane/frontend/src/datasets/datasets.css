@@ -1,0 +1,122 @@
+@layer components {
+  .ds-list, .ds-editor {
+    --inset: clamp(16px, 1.8vw, 32px);
+    --line: color-mix(in srgb, var(--border) 78%, transparent);
+    container: datasets / inline-size; min-width: 0; font-size: 13px;
+  }
+  .ds-list button[data-slot], .ds-editor button[data-slot], .ds-drawer footer button { font-size: 13px; }
+  .ds-tools, .ds-pager, .ds-save, .ds-fields-heading { display: flex; align-items: center; gap: 10px; padding: 20px var(--inset); }
+  .ds-tools .run-search { margin-right: 0; flex-basis: 0; }
+  .ds-empty { display: grid; flex: 1; align-content: center; justify-items: center; gap: 16px; min-height: 230px; padding: 22px; text-align: center; color: var(--muted-foreground); font-size: 14px; }
+  .ds-table { width: 100%; table-layout: fixed; font-size: 13px; font-variant-numeric: tabular-nums; text-align: left; }
+  .ds-table th { color: var(--muted-foreground); font-size: 12px; font-weight: 500; background: color-mix(in srgb, var(--accent) 64%, var(--card)); border-block: 1px solid var(--line); }
+  .ds-index th, .ds-index td { padding: 12px 10px; text-align: right; }
+  .ds-index th:first-child, .ds-index td:first-child { padding-left: var(--inset); text-align: left; }
+  .ds-index :is(th,td):last-child { width: 80px; padding-right: var(--inset); }
+  .ds-index th:nth-child(2), .ds-index th:nth-child(3) { width: 13%; }
+  .ds-index th:nth-child(4) { width: 23%; }
+  .ds-index td { padding-block: 15px; border-bottom: 1px solid var(--line); }
+  .ds-index td:first-child { font-size: 14px; }
+  .ds-index tbody tr { cursor: pointer; }
+  .ds-index tbody tr:hover { background: color-mix(in srgb, var(--accent) 60%, var(--card)); }
+  .ds-menu [data-disabled] { opacity: .4; cursor: not-allowed; }
+  .ds-pager { justify-content: space-between; padding-block: 14px; flex-wrap: wrap; }
+  .ds-pager .run-select select { height: 32px; min-width: 0; }
+  .ds-drawer { container: dataset-detail / inline-size; }
+  .ds-drawer footer button { border-radius: 9px; }
+  .ds-schema { --line: var(--border); }
+  .ds-schema th { border-top: 0; background: var(--card); white-space: nowrap; }
+  .ds-schema td, .ds-schema th { padding: 14px 10px 14px 0; overflow-wrap: anywhere; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .ds-schema th:first-child { width: 30%; }
+  .ds-schema th:nth-child(2) { width: 18%; }
+  .ds-schema th:nth-child(3) { width: 13%; }
+  .ds-schema small { display: block; color: var(--muted-foreground); font-size: 12px; margin-top: 3px; }
+  .ds-editor { display: flex; flex-direction: column; }
+  .ds-editor fieldset { padding: 22px var(--inset) 20px; }
+  .ds-editor label, .ds-basics { display: grid; gap: 9px; min-width: 0; }
+  .ds-basics { gap: 16px; max-width: 780px; }
+  .ds-basics label { font-weight: 500; }
+  .ds-editor input:not([type=checkbox]), .ds-editor textarea, .ds-editor select {
+    background: var(--card); width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px;
+    line-height: 1.5; font-size: 13px; font-weight: 400;
+  }
+  .ds-editor :is(input:not([type=checkbox]),textarea,select):focus { outline: 2px solid var(--accent); border-color: var(--icon); }
+  .ds-editor textarea { resize: vertical; min-height: 64px; }
+  .ds-editor :is(input, select, textarea) { scroll-margin-block: 12px 95px; }
+  .ds-editor input[aria-invalid=true] { border-color: #df765e; }
+  .ds-editor button:disabled { opacity: .4; cursor: default; }
+  .ds-editor :is(input,select):disabled { background: var(--accent); border-color: transparent; color: var(--muted-foreground); opacity: 1; cursor: default; }
+  .ds-editor select:disabled { appearance: none; }
+  .ds-editor button[data-slot] { border-radius: 9px; }
+  .ds-fields-heading { margin-top: 22px; border-top: 1px solid var(--border); padding: 16px 0 8px; flex-wrap: wrap; gap: 6px; }
+  .ds-fields-heading h2 { margin-right: auto; font-size: 15px; font-weight: 600; }
+  .ds-fields-heading h2 span { margin-left: 5px; font-size: 13px; color: var(--muted-foreground); font-weight: 400; }
+  .ds-locked, .ds-help { color: var(--muted-foreground); font-size: 12px; line-height: 1.7; }
+  .ds-help { margin-top: 13px; }
+  .ds-locked { margin: 0 0 16px; display: flex; gap: 8px; align-items: center; }
+  .ds-locked a { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
+  .ds-row { display: grid; grid-template-columns: 22px 1.2fr 1fr minmax(104px,.7fr) 52px 1.7fr 26px; align-items: center; gap: 10px; padding: 5px 0; }
+  .ds-grid.locked .ds-row { grid-template-columns: 1.2fr 1fr minmax(104px,.7fr) 52px 1.7fr; }
+  .ds-children { margin-left: 10px; padding-left: 9px; border-left: 1px solid var(--border); }
+  .ds-constraints { display: flex; flex-wrap: wrap; gap: 12px; padding: 10px 12px; margin: 4px 0 8px; color: var(--muted-foreground); background: var(--accent); border-radius: 8px; font-size: 12px; }
+  .ds-constraints label { flex: 1 1 105px; gap: 4px; }
+  .ds-constraints label:last-child { flex-grow: 2; }
+  .ds-labels { font-size: 12px; color: var(--muted-foreground); }
+  .ds-labels > span:nth-last-child(2) { text-align: center; }
+  .ds-editor .ds-edit-row :is(input:not([type=checkbox]),select) { padding-block: 7px; }
+  .ds-row .ds-check { display: flex; justify-content: center; align-items: center; }
+  .ds-check input { width: 15px; height: 15px; accent-color: var(--secondary); }
+  .ds-grip, .ds-drop { color: var(--icon); display: flex; justify-content: center; align-items: center; }
+  .ds-grip { cursor: grab; height: 34px; }
+  .ds-grip:focus-visible { border-radius: 5px; }
+  .ds-edit-row.dragging { opacity: .45; }
+  .ds-grip span, .ds-grip button, .ds-edit-row label > span { display: none; }
+  .ds-drop { height: 28px; border-radius: 7px; }
+  .ds-drop:hover { background: var(--accent); color: var(--foreground); }
+  .ds-drop svg, .ds-grip svg { width: 15px; height: 15px; }
+  .ds-save { position: sticky; bottom: 0; justify-content: flex-end; margin-top: auto; border-radius: 0 0 var(--radius) var(--radius); background: var(--card); border-top: 1px solid var(--line); padding-block: 15px; }
+  .ds-save button { min-width: 76px; }
+  @container datasets (width < 840px) {
+    .ds-item-gap { display: none; }
+    .ds-children { margin-left: 4px; padding-left: 5px; }
+    .ds-edit-row .ds-desc { align-items: end; }
+    .ds-index :is(th,td):nth-child(4) { display: none; }
+    .ds-index :is(th,td):is(:nth-child(2),:nth-child(3)) { width: 80px; }
+    .ds-index :is(th,td):last-child { width: 60px; }
+    .ds-labels { display: none; }
+    .ds-grid .ds-edit-row, .ds-grid.locked .ds-edit-row { position: relative; border-bottom: 1px solid var(--line); grid-template-columns: 1fr 1fr; gap: 10px; padding-block: 12px 17px; }
+    .ds-grip { grid-column: 1/-1; margin-right: 36px; cursor: default; justify-content: flex-start; gap: 5px; }
+    .ds-grip > svg { display: none; }
+    .ds-grip span, .ds-grip button, .ds-edit-row label > span { display: block; font-size: 12px; color: var(--muted-foreground); }
+    .ds-grip span { margin-right: auto; }
+    .ds-grip button { padding: 7px; }
+    .ds-drop { position: absolute; top: 15px; right: 0; width: 29px; }
+    .ds-edit-row label { gap: 4px; }
+    .ds-edit-row .ds-check { gap: 10px; }
+    .ds-desc { grid-column: 1/-1; }
+    .ds-save { flex-wrap: wrap; }
+    .ds-save p { width: 100%; }
+  }
+  @container datasets (width < 490px) {
+    .ds-tools { padding: 14px 12px; gap: 5px; }
+    .ds-tools .run-search { padding-inline: 7px; font-size: 12px; gap: 4px; }
+    .ds-tools button[data-slot] { padding-inline: 8px; font-size: 12px; gap: 4px; }
+    .ds-index :is(th,td):nth-child(2) { display: none; }
+    .ds-index :is(th,td):nth-child(3) { width: 72px; padding-inline: 4px; }
+    .ds-index :is(th,td):last-child { width: 52px; padding-inline: 4px 12px; }
+    .ds-index td:first-child { font-size: 13px; }
+    .ds-pager { justify-content: center; padding-inline: 12px; }
+    .ds-pager > div { width: 100%; justify-content: space-between; }
+    .ds-pager nav button { width: 29px; }
+    .ds-fields-heading h2 { width: 100%; margin-bottom: 6px; }
+    .ds-fields-heading button[data-slot] { font-size: 12px; padding-inline: 8px; }
+    .ds-fields-heading { justify-content: flex-start; }
+    .ds-children { margin-left: 2px; padding-left: 3px; }
+  }
+  @container dataset-detail (width < 480px) {
+    .ds-schema th:nth-child(2) { width: 63px; }
+    .ds-schema th:nth-child(3) { width: 40px; }
+    .ds-schema td, .ds-schema th { font-size: 12px; padding-right: 5px; }
+    .ds-drawer footer button[data-slot] { font-size: 12px; padding-inline: 9px; gap: 5px; }
+  }
+}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>采集对话 · Crawler Studio</title><link rel="stylesheet" href="sidepanel.css"></head>
+<body>
+  <header><div class="brand"><span class="logo">c.</span><div><h1>采集对话</h1><span id="context">CRAWLER STUDIO</span></div></div><div><button id="new-task" class="text-button">新任务</button><button class="icon-button" id="settings-toggle" title="模型设置" aria-label="模型设置">⚙</button></div></header>
+  <section id="settings" hidden class="settings">
+    <h2>模型接口</h2><p>支持工具调用的 OpenAI 兼容接口。页面观察、标记和对话会发送给你配置的模型。</p>
+    <label>API 地址<input id="base-url" type="url" placeholder="https://api.example.com/v1" autocomplete="off"></label>
+    <label>模型名称<input id="model" placeholder="支持工具调用的模型" autocomplete="off"></label>
+    <label>API Key<input id="api-key" type="password" placeholder="仅保存在本次浏览器会话" autocomplete="off"></label>
+    <div class="row"><button id="save-settings" class="primary">保存设置</button><span id="settings-status" class="muted"></span></div>
+  </section>
+  <section class="connection"><div class="connection-line"><span id="connection-dot" class="dot"></span><span id="connection-title">尚未连接网页</span><button id="connect">连接当前页</button></div><div id="connection-url" class="url">打开目标网站，然后连接这个标签页。</div><div id="connected-actions" hidden><button id="focus">定位标签页</button><button id="disconnect" class="text-button">断开</button></div></section>
+  <nav class="tabs" aria-label="工作区"><button class="active" data-view="chat">对话 <span class="count" id="mark-count">0 标记</span></button><button data-view="template">任务模板 <span id="template-badge" class="count">未生成</span></button></nav>
+  <main id="chat-view">
+    <div id="messages" class="messages" aria-live="polite"></div>
+    <div id="references" class="references" hidden><div class="section-label">页面引用 <button id="clear-marks" class="text-button">清空</button></div><div id="mark-list"></div></div>
+    <div class="composer-area">
+      <div class="tools"><button id="mark" title="下一次在网页上的点击会标记元素，不触发原操作">⌖ 标记内容</button><button id="takeover" title="暂停 Agent，直接在网页操作">我来操作</button><span id="phase" class="muted">就绪</span></div>
+      <form id="chat-form"><textarea id="prompt" rows="3" placeholder="告诉我想采集什么，或让我操作这个网页…" aria-label="对 Agent 说"></textarea><div class="composer-footer"><span>Enter 发送 · Shift+Enter 换行</span><button id="send" class="primary" type="submit">发送 ↑</button></div></form>
+      <div class="footer-note">标记是对话的参考。你也可以直接操作网页，Agent 会暂停。</div>
+    </div>
+  </main>
+  <main id="template-view" hidden>
+    <div id="template-empty" class="empty"><span class="eyebrow">从一起浏览，到可复用任务</span><h2>把采集思路沉淀下来</h2><p>先告诉 Agent 采集目标，浏览列表与详情，标记感兴趣的数据。讨论清楚后，再整理成模板。</p></div>
+    <div class="template-actions"><button id="generate-template" class="primary">整理为模板</button><button id="trial">试运行 · 最多 3 条</button><button id="export-json">导出 JSON</button><button id="export-md">导出说明</button></div>
+    <div id="template-content"></div><div id="report-content"></div>
+  </main>
+  <div id="toast" role="status" hidden></div>
+  <script type="module" src="sidepanel.js"></script>
+</body></html>

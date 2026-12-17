@@ -1,0 +1,50 @@
+# 编辑器和操作系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# 本地凭证及旧版根配置
+.env
+.env.*
+.env *
+*.env
+!.env.example
+!.env.*.example
+/config.yaml*
+/config.yml*
+/config.*.yaml*
+/config.*.yml*
+
+# 统一配置目录仅提交这两个模板，备份和子目录均忽略
+/config/*
+!/config/config.example.yaml
+!/config/.env.example
+
+# 各级目录下的本地备份
+backup/
+.backup/
+
+# 依赖、缓存、测试输出和日志
+node_modules/
+.npm-cache/
+.cache/
+__pycache__/
+*.tsbuildinfo
+test-output/
+*.log
+
+# Go 编译及测试产物
+*.exe
+*.test
+coverage.out
+test
+
+# 仅忽略运行数据，保留源码和测试样例中的 data/、runs/
+/data/
+/runs/
+/infra/**/data/
+/infra/pgdata/
+/infra/kafka-data/
+/legacy/**/data/

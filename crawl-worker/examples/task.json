@@ -1,0 +1,66 @@
+{
+  "metadata": {
+    "taskId": "shoe-prices"
+  },
+  "instruction": {
+    "name": "旅游鞋价格采集",
+    "goal": "按关键词采集商品名、商品编号和详情中的现价。",
+    "entryURLs": [
+      "http://127.0.0.1:4173/"
+    ],
+    "allowedHosts": [
+      "127.0.0.1"
+    ],
+    "scope": "仅采集入口商品列表中符合关键词的商品。",
+    "strategy": "列表按页展示。点击每张卡片的详情按钮后读取价格并关闭弹窗，返回原列表。逐页提交，点击下一页继续。",
+    "completionCriteria": "逐页采集符合关键词的商品，处理完最后一页后停止。"
+  },
+  "parameters": {
+    "keyword": "旅游鞋"
+  },
+  "output": {
+    "datasetId": "product_prices",
+    "recordDescription": "每件商品一条价格记录",
+    "jsonSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "description": "商品编号" },
+        "title": { "type": "string", "minLength": 1, "description": "商品名称" },
+        "price": { "type": "number", "description": "人民币元" }
+      },
+      "required": ["productId", "title", "price"]
+    },
+    "acquisition": {
+      "productId": "卡片上的商品编号",
+      "title": "列表卡片标题",
+      "price": "详情弹窗的当前价格，去掉货币符号"
+    }
+  },
+  "capabilities": {
+    "browser": {
+      "enabled": true,
+      "snapshotMode": "none"
+    },
+    "tools": [
+      "submit_records"
+    ],
+    "skills": [
+      {
+        "name": "product-price",
+        "version": "1.0.0"
+      }
+    ]
+  },
+  "model": {
+    "profile": "default-model",
+    "thinkingLevel": "off"
+  },
+  "limits": {
+    "maxRecords": 20,
+    "timeoutSeconds": 180,
+    "maxTurns": 30,
+    "maxTokens": 200000
+  },
+  "checkpoint": null
+}
