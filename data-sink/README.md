@@ -6,7 +6,7 @@
 
 Data Sink 是独立的 Go 常驻服务。目标是把 Kafka 消息中每条业务记录独立追加到 PostgreSQL，供平台按 `run_id` 查询某次采集结果。原始表允许重复，去重由外部流程单独处理。
 
-通过根目录 [start.ps1](../start.ps1) 可与 Control Plane [统一配置和启动](../README.md#统一启动两个-go-服务)，Kafka 模式下保持独立进程。使用同一数据库地址、库名、Kafka brokers 和 Topic，消费账号和组仍可独立设置。原有单独启动方式及联调脚本沿用本目录配置。
+通过根目录 [start.ps1](../start.ps1) 可与 Control Plane [统一配置和启动](../README.md#快速开始)，Kafka 模式下保持独立进程。使用同一数据库地址、库名、Kafka brokers 和 Topic，消费账号和组仍可独立设置。原有单独启动方式及联调脚本沿用本目录配置。
 
 ## 1. 首版功能清单
 
