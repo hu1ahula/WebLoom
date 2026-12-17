@@ -1,0 +1,86 @@
+# ============================================================
+# Browserless + Kafka + PostgreSQL 组合部署
+# 三个服务互相独立，可分别启动：
+#   docker compose up -d browserless   # 只启动 browserless
+#   docker compose up -d kafka         # 只启动 kafka
+#   docker compose up -d postgres      # 只启动 postgres
+#   docker compose up -d               # 启动全部
+# ============================================================
+
+services:
+  # ============ Browserless：无头浏览器服务 ============
+  browserless:
+    # 国内拉取慢可换成：ghcr.m.daocloud.io/browserless/chromium:latest
+    image: ghcr.io/browserless/chromium:latest
+    container_name: browserless
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      TOKEN: ""     # API 令牌（连接用 ?token= 或 Authorization: Bearer）
+      CONCURRENT: "20"            # 最大并发浏览器实例数（4 核机器甜点值 ≈ 20）
+      QUEUED: "40"                # 队列长度（超出运行+排队则 429 拒绝）
+      TIMEOUT: "60000"            # 会话空闲超时(ms)，超时自动销毁
+    shm_size: "2g"                # Chrome 共享内存，默认 64m 容易崩溃
+
+  # ============ Kafka：单节点 KRaft（无 Zookeeper） ============
+  kafka:
+    image: apache/kafka:3.9.1
+    container_name: kafka
+    restart: unless-stopped
+    ports:
+      - "9092:9092"
+    environment:
+      # KRaft 单节点：broker + controller 合一
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093"
+      # 对外广播地址（二选一）：
+      #   PLAINTEXT://localhost:9092      -> 服务器本地 / SSH 隧道（推荐，不暴露公网）
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://localhost:9092"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@localhost:9093"
+      # 单节点必需的单副本配置
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      # JVM 堆内存（保守配置，给 browserless 留空间；轻流量够用）
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+      # 数据目录（与下方 volume 挂载点一致）
+      KAFKA_LOG_DIRS: "/var/lib/kafka/data"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+
+  # ============ PostgreSQL：轻量配置（简单数据 + 低并发） ============
+  postgres:
+    image: postgres:16-alpine          # alpine 版：磁盘小、拉取快
+    container_name: postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: crawler
+      POSTGRES_PASSWORD: ""  # ⚠️ 调试用临时密码，生产要换
+      POSTGRES_DB: crawler
+    command:
+      - postgres
+      - -c
+      - shared_buffers=32MB             # 默认 128MB，降内存大头
+      - -c
+      - max_connections=20              # 默认 100，降到 20（只需 10 并发）
+      - -c
+      - work_mem=2MB                    # 默认 4MB，排序/去重用
+      - -c
+      - maintenance_work_mem=16MB       # 默认 64MB，VACUUM/建索引用
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits:
+          memory: 512M                   # 硬上限，防失控
+
+volumes:
+  kafka_data:
+  pg_data:
