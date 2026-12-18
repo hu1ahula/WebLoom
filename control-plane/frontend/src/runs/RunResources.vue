@@ -7,8 +7,9 @@ import { api, ApiError, message, request } from '@/lib/api'
 import { active, count, dateTime, records, type RunDetail, type WorkerEvent } from './model'
 import Pager from './Pager.vue'
 import EventTimeline from './EventTimeline.vue'
+import RunConversation from './RunConversation.vue'
+import type { Message } from './conversation'
 
-interface Session { role: string; tool?: string; text?: string; isError?: boolean; stopReason?: string; truncated?: boolean }
 interface Artifact { name: string; size: number }
 interface RecordPage { total: number; items: { data: unknown; submittedAt: string }[] }
 const props = defineProps<{ run: RunDetail; sink: string; events: WorkerEvent[]; tab: 'events' | 'session' | 'records' | 'artifacts' }>()
@@ -18,7 +19,8 @@ const page = ref(1)
 // The drawer remounts this component on tab changes. Keep each window bounded.
 const limit = props.tab === 'events' ? 80 : 20
 const history = shallowRef<WorkerEvent[]>([])
-const session = shallowRef<Session[]>([])
+const session = shallowRef<Message[]>([])
+const unavailable = ref(false)
 const artifacts = shallowRef<Artifact[]>([])
 const data = shallowRef<RecordPage>()
 const loading = ref(false)
@@ -29,16 +31,16 @@ const downloadError = ref('')
 let current: AbortController | undefined
 const downloadRequest = new AbortController()
 const notice = computed(() => {
-  if (props.tab === 'session' && live.value) return '执行结束并归档后可查看脱敏会话摘要。'
   if (props.tab === 'records' && props.sink === 'local') return '本次执行使用本地提交，归档后可在「产物」下载 records.jsonl。'
   return ''
 })
 async function load() {
   current?.abort()
-  if (notice.value || (props.tab === 'events' && live.value)) return
+  if (notice.value || (live.value && (props.tab === 'events' || props.tab === 'session'))) return
   const { signal } = current = new AbortController()
   loading.value = true
   error.value = ''
+  unavailable.value = false
   const offset = (page.value - 1) * limit
   try {
     if (props.tab === 'records') {
@@ -51,14 +53,19 @@ async function load() {
       if (!signal.aborted) artifacts.value = files
     } else {
       const path = `${base}${props.tab}?limit=${limit+1}&offset=${offset}`
-      const items = await api<(Session | WorkerEvent)[]>(path, { signal })
+      const items = await api<(Message | WorkerEvent)[]>(path, { signal })
       if (signal.aborted) return
       more.value = items.length > limit
       if (props.tab === 'events') history.value = items.slice(0, limit) as WorkerEvent[]
-      else session.value = items.slice(0, limit) as Session[]
+      else session.value = items.slice(0, limit) as Message[]
     }
   } catch (e) {
-    if (!signal.aborted) error.value = props.tab === 'session' && e instanceof ApiError && e.status === 404 ? '本次执行没有会话归档' : message(e)
+    if (signal.aborted) return
+    if (props.tab === 'session' && e instanceof ApiError && e.status === 404) {
+      unavailable.value = true
+      session.value = []
+      more.value = false
+    } else error.value = message(e)
   } finally { if (!signal.aborted) loading.value = false }
 }
 async function download(file: Artifact) {
@@ -110,14 +117,7 @@ onUnmounted(() => { current?.abort(); downloadRequest.abort() })
         <p v-if="run.progress?.missing" class="mb-3 text-sm text-primary">检测到 {{ run.progress.missing }} 个缺失的事件序号</p>
         <EventTimeline :events="live ? events : history" :live="live" />
       </template>
-      <template v-else>
-        <p v-if="!session.length" class="run-note">暂无会话摘要</p>
-        <div v-for="(item, i) in session" :key="i" class="run-item">
-          <strong>{{ item.truncated ? '内容已截断' : item.role === 'assistant' ? '助手' : item.role === 'user' ? '用户指令（已隐藏）' : `工具 · ${item.tool}` }}</strong>
-          <p v-if="item.role === 'toolResult'" :class="{ 'text-red-500': item.isError }">{{ item.isError ? '执行失败' : '执行成功' }}</p>
-          <p v-else>{{ item.text || item.stopReason }}</p>
-        </div>
-      </template>
+      <RunConversation v-else :run="run" :live="live" :events="events" :messages="session" :page="page" :unavailable="unavailable" />
       <div v-if="!live && (more || page > 1)" class="flex items-center justify-center gap-3 text-sm">
         <Button size="sm" variant="outline" :disabled="page === 1" @click="page--">上一页</Button>{{ page }}
         <Button size="sm" variant="outline" :disabled="!more" @click="page++">下一页</Button>

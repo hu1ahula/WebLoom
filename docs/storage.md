@@ -122,7 +122,7 @@ Agent 调用 `await tools.submit_records({sourceURL, records})`。平台元数�
 | --- | --- |
 | `task.json`、`result.json` | Worker 实际输入和执行摘要，后者含 `status`、`sink`、`records`、`batches`、`usage` 和 `cost` |
 | `events.jsonl` | 平台归档的脱敏执行事件，用于详情页历史与 SSE 续读 |
-| `session.jsonl` | Pi 原生会话，可能含网页内容和工具参数。API 只提供脱敏摘要 |
+| `session.jsonl` | Pi 原生会话，可能含网页内容和工具参数。归档后 API 分页提取用户指令、助手可见回复、工具调用与返回文本，不提供原始文件 |
 | `records.jsonl` | 仅 local 模式，平台不会自动导入数据库 |
 | `artifacts/` | 启用附件工具时保存的本地文本附件；当前未接入 MinIO |
 | `.collected` | 平台记录产物收集和退出信息，用于重启恢复 |

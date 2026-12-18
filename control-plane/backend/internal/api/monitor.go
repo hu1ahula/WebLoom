@@ -12,7 +12,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"crawler/control-plane/internal/store"
 	"github.com/gin-gonic/gin"
@@ -46,52 +45,6 @@ func (s server) folder(r store.TaskRun) string {
 	return filepath.Join(s.config.Docker.RunsDir, r.ID.String())
 }
 
-// Read-only projections. Do not expose raw prompts, tool arguments, reasoning,
-// custom storage entries or provider metadata through the session endpoint.
-func (s server) message(line []byte) any {
-	var m struct {
-		Type    string
-		Message struct {
-			Role, ToolName, StopReason string
-			IsError                    bool
-			Content                    []struct{ Type, Text string }
-		}
-	}
-	if json.Unmarshal(line, &m) != nil || m.Type != "message" {
-		return nil
-	}
-	v := m.Message
-	switch v.Role {
-	case "user", "assistant", "toolResult":
-	default:
-		return nil
-	}
-	out := gin.H{"role": v.Role}
-	if v.Role == "assistant" {
-		for _, part := range v.Content {
-			if part.Type == "text" {
-				out["text"] = excerpt(s.events.Redact(part.Text))
-				break
-			}
-		}
-		out["stopReason"] = s.events.Redact(v.StopReason)
-	}
-	if v.Role == "toolResult" {
-		out["tool"] = s.events.Redact(v.ToolName)
-		out["isError"] = v.IsError
-	}
-	return out
-}
-func excerpt(v string) string {
-	if len(v) <= 2048 {
-		return v
-	}
-	v = v[:2048]
-	for !utf8.ValidString(v) {
-		v = v[:len(v)-1]
-	}
-	return v + "…"
-}
 func (s server) lines(c *gin.Context, r store.TaskRun) {
 	limit, offset, ok := page(c)
 	if !ok {
@@ -122,6 +75,7 @@ func (s server) lines(c *gin.Context, r store.TaskRun) {
 	}
 	defer f.Close()
 	rd := bufio.NewReaderSize(f, 1<<20)
+	turn := 0
 	for len(out) < int(limit) {
 		if c.Request.Context().Err() != nil {
 			return
@@ -141,7 +95,7 @@ func (s server) lines(c *gin.Context, r store.TaskRun) {
 			v = gin.H{"truncated": true}
 		} else if err == nil {
 			if session {
-				v = s.message(line)
+				v = s.message(line, &turn, offset == 0)
 			} else if json.Valid(line) {
 				v = json.RawMessage(append([]byte(nil), line...))
 			}

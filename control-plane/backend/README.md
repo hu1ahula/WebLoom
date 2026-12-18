@@ -72,7 +72,7 @@ go run ./cmd/server           # 启动 HTTP 服务和队列调度器
 | `GET /api/runs/:id/progress` | 最新进度：状态、时长、轮数、Token、估算费用、提交数、工具、错误、最新序号和已检测到的缺失序号数 `missing` |
 | `GET /api/runs/:id/events` | 按发生顺序分页读取事件，支持 `limit`、`offset` |
 | `GET /api/runs/:id/stream` | SSE，支持 `Last-Event-ID`，见下文 |
-| `GET /api/runs/:id/session` | 执行结束后分页读取脱敏会话摘要；不提供原始会话、模型推理、工具参数或原始网页内容 |
+| `GET /api/runs/:id/session` | 执行结束后分页读取用户指令、助手回复、工具调用和返回文本；不提供原始会话文件、隐藏推理、系统消息及供应商元数据 |
 | `GET /api/runs/:id/artifacts`、`GET /api/runs/:id/artifacts/:file` | 可下载文件列表及附件下载。执行中仅开放事件文件；结束后包括任务、结果、记录和文本附件 |
 
 任务列表支持 `q`（任务名称字面子串，忽略大小写）、`datasetId`、`scheduleType` 组合筛选。`manual` 为无 Cron，`scheduled` 为已启用的定时计划，`paused` 为已暂停的计划。全局调度关闭时分类不变，`nextRunAt` 为空。列表按创建时间和 ID 倒序，每项增加 `datasetName`、`totalCount` 和最近创建的 `latestRun`（`id`、`status`、`createdAt`、`finishedAt`，从未执行为 `null`）。空页返回 `[]`。
@@ -132,7 +132,9 @@ Worker 的 stdout 经 Docker Logs API 持续读取。只接收匹配 `runId` 和
 
 工具事件可带 `id`、`parentId` 和 `turn`。`tool.start` 可含 `args`（参数对象或提交、文件摘要）；`argsOmitted` 为 `size` 或 `credentials` 时表示未记录参数。`tool.end` 可带 `durationMs`，保留 `ok`、错误和回执。历史事件、SSE 和事件文件使用同一份归档，不从原始会话补取参数。工具参数可能包含业务数据和脚本，需限制访问。
 
-浏览器可通过 `fetch` 流式读取 SSE。事件 `worker` 的 `id` 为 Worker 原始 `seq`，重连传 `Last-Event-ID: 12` 只读后续事件。`status` 发送平台状态，收到终态后关闭连接。客户端单独读取文件，慢连接不会阻塞日志接收。会话接口提供助手文本摘录及工具状态，超大行以 `truncated` 标识。信息展示不作为成功判据。
+浏览器可通过 `fetch` 流式读取 SSE。事件 `worker` 的 `id` 为 Worker 原始 `seq`，重连传 `Last-Event-ID: 12` 只读后续事件。`status` 发送平台状态，收到终态后关闭连接。客户端单独读取文件，慢连接不会阻塞日志接收。信息展示不作为成功判据。
+
+[会话接口](./internal/api/session.go)沿用 `limit`、`offset` 和数组响应。`user` 支持字符串和文本块；`assistant` 提供 `turn`、`text`、`stopReason` 及可选 `calls`；`toolResult` 通过 `id` 和 `tool` 对应调用，提供 `text` 与 `isError`。仅提取可见文本和顶层工具调用，不返回图片、工具内部详情或隐藏推理。普通参数最多 16 KiB，每条最多 64 次调用；参数过大或命中凭证特征时标记 `argsOmitted`。初始用户指令保留至单行读取上限，后续文本最多 64 KiB；超长文本或消息行超过 1 MiB 时以 `truncated` 标识。会话可能含采集页面和业务信息，仅限可信本机访问。
 
 ### 取消、超时与恢复
 

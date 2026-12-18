@@ -145,6 +145,7 @@ func (p *Progress) summary(e Event) {
 const credentials = `(?i)\b(?:bearer|basic)\s+[^\s,;]+|(?:token|api[_-]?key|authorization|password|secret|cookie)["']?\s*[:=]\s*["']?(?:(?:bearer|basic)\s+)?[^\s,;&"']+|\bsk-[a-z0-9_-]{8,}`
 
 var sensitive = regexp.MustCompile(credentials + `|(?:wss?|https?)://[^\s<>"']+[?@][^\s<>"']*`)
+var sensitiveMessage = regexp.MustCompile(credentials + `|wss?://[^\s<>"']+|https?://[^/\s<>"']+@[^\s<>"']*`)
 var sensitiveArg = regexp.MustCompile(credentials + `|://[^/\s"']+@|user[_. -]?name|pass[_. -]?word|\b(?:user|login|pass|pwd|passwd)\b["']?\s*[:=]|用户名|密码`)
 var credentialKey = regexp.MustCompile(`(?i)^(?:user|login|pass|pwd|passwd)$|(?:token|api[_-]?key|authorization|secret|cookie)$`)
 
@@ -164,6 +165,15 @@ func NewEvents(c platform.Config) *Events {
 	return h
 }
 func (h *Events) Redact(v string) string {
+	return h.redact(v, sensitive)
+}
+
+// Keep ordinary web links such as catalog pagination in the user instruction.
+func (h *Events) RedactMessage(v string) string {
+	return h.redact(v, sensitiveMessage)
+}
+
+func (h *Events) redact(v string, pattern *regexp.Regexp) string {
 	if v == "" {
 		return ""
 	}
@@ -172,12 +182,11 @@ func (h *Events) Redact(v string) string {
 			v = strings.ReplaceAll(v, secret, "[redacted]")
 		}
 	}
-	return sensitive.ReplaceAllString(v, "[redacted]")
+	return pattern.ReplaceAllString(v, "[redacted]")
 }
 
-// Preserve ordinary query parameters for navigation and code previews. Omit the
-// whole argument object when a credential is found, including in a nested call.
-func (h *Events) privateArgs(value any) bool {
+// PrivateArgs tests nested arguments for credentials in both events and session messages.
+func (h *Events) PrivateArgs(value any) bool {
 	switch v := value.(type) {
 	case string:
 		if sensitiveArg.MatchString(v) {
@@ -190,13 +199,13 @@ func (h *Events) privateArgs(value any) bool {
 		}
 	case map[string]any:
 		for key, item := range v {
-			if credentialKey.MatchString(key) || h.privateArgs(key) || h.privateArgs(item) {
+			if credentialKey.MatchString(key) || h.PrivateArgs(key) || h.PrivateArgs(item) {
 				return true
 			}
 		}
 	case []any:
 		for _, item := range v {
-			if h.privateArgs(item) {
+			if h.PrivateArgs(item) {
 				return true
 			}
 		}
@@ -330,7 +339,7 @@ func (j *Journal) Append(line []byte) (string, error) {
 		if e.ArgsOmitted != "size" && e.ArgsOmitted != "credentials" {
 			e.ArgsOmitted = ""
 		}
-	} else if j.hub.privateArgs(e.Args) {
+	} else if j.hub.PrivateArgs(e.Args) {
 		e.Args, e.ArgsOmitted = nil, "credentials"
 	} else {
 		e.ArgsOmitted = ""

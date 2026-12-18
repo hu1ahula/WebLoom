@@ -22,7 +22,11 @@ export interface Run {
   }
 }
 export interface RunRow extends Run { totalCount: number }
-export interface RunDetail extends Run { taskSnapshot: { instruction: { name: string } } }
+export interface RunDetail extends Run {
+  taskSnapshot: { instruction: {
+    name: string; goal?: string; scope?: string; strategy?: string; entryURLs?: string[]; completionCriteria?: string
+  } }
+}
 export interface WorkerEvent {
   seq: number; at: string; type: string; turn?: number; tool?: string; ok?: boolean
   id?: string; parentId?: string; durationMs?: number
