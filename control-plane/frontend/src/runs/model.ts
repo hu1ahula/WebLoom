@@ -25,6 +25,8 @@ export interface RunRow extends Run { totalCount: number }
 export interface RunDetail extends Run { taskSnapshot: { instruction: { name: string } } }
 export interface WorkerEvent {
   seq: number; at: string; type: string; turn?: number; tool?: string; ok?: boolean
+  id?: string; parentId?: string; durationMs?: number
+  args?: Record<string, unknown>; argsOmitted?: 'size' | 'credentials'
   model?: string; sink?: string; tokens?: number; error?: string; reason?: string
   text?: string; stopReason?: string; receipt?: { count?: number; total?: number }; status?: string
 }

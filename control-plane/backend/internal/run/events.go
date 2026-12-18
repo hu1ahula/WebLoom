@@ -37,6 +37,10 @@ type Event struct {
 	StopReason   string    `json:"stopReason,omitempty"`
 	Tool         string    `json:"tool,omitempty"`
 	ID           string    `json:"id,omitempty"`
+	ParentID     string    `json:"parentId,omitempty"`
+	DurationMS   *float64  `json:"durationMs,omitempty"`
+	Args         any       `json:"args,omitempty"`
+	ArgsOmitted  string    `json:"argsOmitted,omitempty"`
 	OK           *bool     `json:"ok,omitempty"`
 	Error        string    `json:"error,omitempty"`
 	Receipt      *struct {
@@ -138,7 +142,11 @@ func (p *Progress) summary(e Event) {
 	}
 }
 
-var sensitive = regexp.MustCompile(`(?i)(?:\b(?:bearer|basic)\s+[^\s,;]+|(?:token|api[_-]?key|authorization|password|secret|cookie)["']?\s*[:=]\s*["']?(?:(?:bearer|basic)\s+)?[^\s,;&"']+|(?:wss?|https?)://[^\s<>"']+[?@][^\s<>"']*|\bsk-[a-z0-9_-]{8,})`)
+const credentials = `(?i)\b(?:bearer|basic)\s+[^\s,;]+|(?:token|api[_-]?key|authorization|password|secret|cookie)["']?\s*[:=]\s*["']?(?:(?:bearer|basic)\s+)?[^\s,;&"']+|\bsk-[a-z0-9_-]{8,}`
+
+var sensitive = regexp.MustCompile(credentials + `|(?:wss?|https?)://[^\s<>"']+[?@][^\s<>"']*`)
+var sensitiveArg = regexp.MustCompile(credentials + `|://[^/\s"']+@|user[_. -]?name|pass[_. -]?word|\b(?:user|login|pass|pwd|passwd)\b["']?\s*[:=]|用户名|密码`)
+var credentialKey = regexp.MustCompile(`(?i)^(?:user|login|pass|pwd|passwd)$|(?:token|api[_-]?key|authorization|secret|cookie)$`)
 
 type Events struct {
 	root    string
@@ -165,6 +173,35 @@ func (h *Events) Redact(v string) string {
 		}
 	}
 	return sensitive.ReplaceAllString(v, "[redacted]")
+}
+
+// Preserve ordinary query parameters for navigation and code previews. Omit the
+// whole argument object when a credential is found, including in a nested call.
+func (h *Events) privateArgs(value any) bool {
+	switch v := value.(type) {
+	case string:
+		if sensitiveArg.MatchString(v) {
+			return true
+		}
+		for _, secret := range h.secrets {
+			if secret != "" && strings.Contains(v, secret) {
+				return true
+			}
+		}
+	case map[string]any:
+		for key, item := range v {
+			if credentialKey.MatchString(key) || h.privateArgs(key) || h.privateArgs(item) {
+				return true
+			}
+		}
+	case []any:
+		for _, item := range v {
+			if h.privateArgs(item) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Live reads only in-memory progress. List polling must never replay archived files.
@@ -286,7 +323,19 @@ func (j *Journal) Append(line []byte) (string, error) {
 	default:
 		return "", nil
 	}
-	for _, v := range []*string{&e.Text, &e.Error, &e.Reason, &e.Browser, &e.ID, &e.Tool, &e.Model, &e.Sink, &e.SnapshotMode, &e.StopReason, &e.Status} {
+	if e.Type != "tool.start" {
+		e.Args, e.ArgsOmitted = nil, ""
+	} else if _, ok := e.Args.(map[string]any); !ok {
+		e.Args = nil
+		if e.ArgsOmitted != "size" && e.ArgsOmitted != "credentials" {
+			e.ArgsOmitted = ""
+		}
+	} else if j.hub.privateArgs(e.Args) {
+		e.Args, e.ArgsOmitted = nil, "credentials"
+	} else {
+		e.ArgsOmitted = ""
+	}
+	for _, v := range []*string{&e.Text, &e.Error, &e.Reason, &e.Browser, &e.ID, &e.ParentID, &e.Tool, &e.Model, &e.Sink, &e.SnapshotMode, &e.StopReason, &e.Status} {
 		*v = j.hub.Redact(*v)
 	}
 	if e.Receipt != nil {

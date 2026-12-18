@@ -269,6 +269,8 @@ Browserless 是远程浏览器服务，Playwright MCP 是运行在 Worker 侧的
 ### 8. 事件、进度与执行摘要
 
 - 转换 Pi RPC 与自定义工具事件，输出带任务/执行标识、序号和时间的结构化事件。
+- `tool.start` 记录 `args`，包括 Code Mode 脚本和浏览器调用参数。`submit_records` 只记录 `sourceURL`、`recordCount`，`upload_file` 只记录 `format`、`size`（字节）。参数 JSON 超过 16 KiB 或命中常见账号密码特征时省略，`argsOmitted` 分别为 `size`、`credentials`。参数和脚本仍可能包含业务信息，不要在任务中写入凭证。
+- `tool.start` / `tool.end` 通过 `id` 关联，带 `turn`，嵌套调用另有 `parentId`。Pi 提供耗时时，结束事件附带 `durationMs`。需重新构建并使用包含这些改动的 Worker 镜像，旧事件仍可查看。
 - 至少覆盖启动、模型输出、工具调用、数据提交、文件上传、错误和结束；按模型实际返回记录 token 用量，费用需要有可核对的计价配置。
 - 首版事件可以输出 JSONL，诊断日志走 stderr；后续控制平台接入事件出口，不把上报协议硬编码到采集工具中。
 - 输出最终执行状态、结束原因、Kafka 已确认记录数/批次数、文件数、错误和未覆盖范围。

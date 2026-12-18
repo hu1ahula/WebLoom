@@ -7,6 +7,28 @@ import { runtime } from './context.ts'
 
 type Log = (type: string, data?: object) => void
 
+// Keep the event well below the platform's 64 KiB line limit. Never duplicate
+// submitted batches or attachment bodies in the tool argument journal.
+export function toolArguments(tool: string, input: unknown) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return {}
+  const args = input as Record<string, unknown>
+  const summary = tool === 'submit_records' ? {
+    sourceURL: args.sourceURL, recordCount: Array.isArray(args.records) ? args.records.length : undefined,
+  } : tool === 'upload_file' ? {
+    format: args.format, size: typeof args.text === 'string' ? Buffer.byteLength(args.text) : undefined,
+  } : args
+  try {
+    const payload = JSON.stringify(summary)
+    if (Buffer.byteLength(payload) > 16384) return { argsOmitted: 'size' }
+    // A credential may appear in a nested form, URL or an inline Code Mode script.
+    if (/user[_. -]?name|pass[_. -]?word|\b(?:user|login|pass|pwd|passwd)\b["']?\s*[:=]|用户名|密码|:\/\/[^/\s"']+@/i.test(payload))
+      return { argsOmitted: 'credentials' }
+    return { args: summary }
+  } catch {
+    return { argsOmitted: 'size' }
+  }
+}
+
 export function emptyUsage() {
   return { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0 }
 }
@@ -111,7 +133,8 @@ export async function supervise(task: Task, dir: string, log: Log, signal: Abort
         }
         break
       case 'tool_execution_start':
-        log('tool.start', { tool: e.toolName, id: e.toolCallId })
+        log('tool.start', { tool: e.toolName, id: e.toolCallId, parentId: e.parentToolCallId, turn: turns,
+          ...toolArguments(e.toolName, e.args) })
         break
       case 'tool_execution_end': {
         let error = e.isError ? e.result.content?.map((c: {text?: string}) => c.text).join('\n')
@@ -130,7 +153,8 @@ export async function supervise(task: Task, dir: string, log: Log, signal: Abort
           }
         }
         const skill = !e.isError && e.toolName === 'read' ? e.result.details?.skill : undefined
-        log('tool.end', { tool: e.toolName, id: e.toolCallId, ok: !e.isError && !error, error, receipt, skill })
+        log('tool.end', { tool: e.toolName, id: e.toolCallId, parentId: e.parentToolCallId, turn: turns,
+          durationMs: e.durationMs, ok: !e.isError && !error, error, receipt, skill })
         break
       }
       case 'agent_settled':

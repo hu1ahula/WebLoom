@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { api, ApiError, message, request } from '@/lib/api'
 import { active, count, dateTime, records, type RunDetail, type WorkerEvent } from './model'
 import Pager from './Pager.vue'
+import EventTimeline from './EventTimeline.vue'
 
 interface Session { role: string; tool?: string; text?: string; isError?: boolean; stopReason?: string; truncated?: boolean }
 interface Artifact { name: string; size: number }
@@ -14,7 +15,8 @@ const props = defineProps<{ run: RunDetail; sink: string; events: WorkerEvent[];
 const live = computed(() => active(props.run.status))
 const base = `runs/${props.run.id}/`
 const page = ref(1)
-const limit = 20
+// The drawer remounts this component on tab changes. Keep each window bounded.
+const limit = props.tab === 'events' ? 80 : 20
 const history = shallowRef<WorkerEvent[]>([])
 const session = shallowRef<Session[]>([])
 const artifacts = shallowRef<Artifact[]>([])
@@ -26,16 +28,11 @@ const downloading = ref('')
 const downloadError = ref('')
 let current: AbortController | undefined
 const downloadRequest = new AbortController()
-const eventsShown = computed(() => live.value ? [...props.events].reverse() : history.value)
 const notice = computed(() => {
   if (props.tab === 'session' && live.value) return '执行结束并归档后可查看脱敏会话摘要。'
   if (props.tab === 'records' && props.sink === 'local') return '本次执行使用本地提交，归档后可在「产物」下载 records.jsonl。'
   return ''
 })
-function describe(e: WorkerEvent) {
-  if (e.receipt?.count) return `本批提交 ${e.receipt.count} 条，累计 ${e.receipt.total} 条`
-  return e.error || e.reason || e.text || e.tool || e.model || e.sink || e.status || (e.turn ? `第 ${e.turn} 轮` : e.stopReason)
-}
 async function load() {
   current?.abort()
   if (notice.value || (props.tab === 'events' && live.value)) return
@@ -110,13 +107,8 @@ onUnmounted(() => { current?.abort(); downloadRequest.abort() })
     </template>
     <template v-else>
       <template v-if="tab === 'events'">
-        <p v-if="live" class="mb-3 text-xs text-muted-foreground">最新事件在前，实时显示最近 100 条</p>
         <p v-if="run.progress?.missing" class="mb-3 text-sm text-primary">检测到 {{ run.progress.missing }} 个缺失的事件序号</p>
-        <p v-if="!eventsShown.length" class="run-note">暂无执行事件</p>
-        <div v-for="event in eventsShown" :key="event.seq" class="run-item">
-          <div class="flex flex-wrap items-center gap-2"><span class="text-xs text-muted-foreground">#{{ event.seq }}</span><strong>{{ event.type }}</strong><time class="ml-auto text-xs text-muted-foreground">{{ dateTime(event.at) }}</time></div>
-          <p :class="{ 'text-red-500': event.error || event.ok === false }">{{ describe(event) }}</p>
-        </div>
+        <EventTimeline :events="live ? events : history" :live="live" />
       </template>
       <template v-else>
         <p v-if="!session.length" class="run-note">暂无会话摘要</p>

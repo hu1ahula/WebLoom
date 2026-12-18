@@ -130,6 +130,8 @@ go run ./cmd/server           # 启动 HTTP 服务和队列调度器
 
 Worker 的 stdout 经 Docker Logs API 持续读取。只接收匹配 `runId` 和 `taskId` 的已知事件，要求时间戳有效、`seq` 大于已归档的最大序号，过滤异常或超过 64 KiB 的行，屏蔽已配置密钥及常见令牌。stderr 独立丢弃，不把原始内容写入服务日志。`events.jsonl` 由平台追加，断线时回读 Docker 保留的历史并按 `seq` 去重。Docker 日志驱动需支持 `docker logs`，轮转过早可能缺失历史。`missing` 只统计已观察到的序号间隙。旧 P0 运行没有事件归档，仍可查询摘要。
 
+工具事件可带 `id`、`parentId` 和 `turn`。`tool.start` 可含 `args`（参数对象或提交、文件摘要）；`argsOmitted` 为 `size` 或 `credentials` 时表示未记录参数。`tool.end` 可带 `durationMs`，保留 `ok`、错误和回执。历史事件、SSE 和事件文件使用同一份归档，不从原始会话补取参数。工具参数可能包含业务数据和脚本，需限制访问。
+
 浏览器可通过 `fetch` 流式读取 SSE。事件 `worker` 的 `id` 为 Worker 原始 `seq`，重连传 `Last-Event-ID: 12` 只读后续事件。`status` 发送平台状态，收到终态后关闭连接。客户端单独读取文件，慢连接不会阻塞日志接收。会话接口提供助手文本摘录及工具状态，超大行以 `truncated` 标识。信息展示不作为成功判据。
 
 ### 取消、超时与恢复
