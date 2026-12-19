@@ -35,7 +35,7 @@ function draw() {
     textStyle: { fontFamily: 'Inter, Microsoft YaHei, sans-serif' },
     grid: { left: 2, right: 8, top: 14, bottom: 2, containLabel: true },
     tooltip: {
-      trigger: 'axis', confine: true, renderMode: 'richText', transitionDuration: 0, borderRadius: 0,
+      trigger: 'axis', confine: true, renderMode: 'richText', transitionDuration: 0,
       formatter: (params: { dataIndex: number }[]) => describe(params[0]?.dataIndex ?? -1),
     },
     xAxis: {
@@ -54,7 +54,7 @@ function draw() {
         colorStops: [{ offset: 0, color: '#f5683140' }, { offset: 1, color: '#f5683104' }] } },
     } : {
       type: 'bar', data: series.map(p => p.tokens.total), barMaxWidth: 26,
-      itemStyle: { color: dark ? '#8b98b4' : '#96a9ce' },
+      itemStyle: { color: dark ? '#8b98b4' : '#96a9ce', borderRadius: [4, 4, 0, 0] },
     },
   }, { notMerge: true })
 }
