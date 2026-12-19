@@ -4,12 +4,16 @@ import { Download } from '@lucide/vue'
 import { PopoverRoot, PopoverTrigger, PopoverContent, PopoverPortal } from 'reka-ui'
 import { Button } from '@/components/ui/button'
 import { stamp, type Column } from './model'
+import { useAuth } from '@/stores/auth'
+const auth = useAuth()
 const props = defineProps<{ base: string; params: string; size: number; page: number; columns: Column[]; disabled: boolean }>()
 const open = ref(false), format = ref('csv'), scope = ref('all'), fields = ref('visible'), time = ref(false)
 const target = ref<HTMLIFrameElement>()
 const error = ref('')
 function checkDownload() {
   if (!target.value?.hasAttribute('src') || target.value.contentDocument?.URL === 'about:blank') return
+  // The iframe download bypasses the shared fetch handler, including its 401 handling.
+  if (auth.session?.enabled) void auth.check()
   // A successful attachment never replaces the iframe document.
   error.value = '导出失败，请重试或缩小筛选范围'
   open.value = true

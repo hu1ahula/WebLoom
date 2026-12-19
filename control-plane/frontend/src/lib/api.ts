@@ -17,6 +17,9 @@ export async function request(path: string, options: RequestInit = {}) {
     throw new ApiError(options.method ? '操作结果未知，请刷新确认后再试' : '连接失败，请检查后端服务和网络', 0)
   }
   if (!response.ok) {
+    if (response.status === 401 && !path.startsWith('auth/') && !options.signal?.aborted) {
+      window.dispatchEvent(new Event('webloom:unauthorized'))
+    }
     const body = await response.json().catch(() => null)
     throw new ApiError(body?.error || `请求失败（HTTP ${response.status}），请检查后端服务`, response.status)
   }

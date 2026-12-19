@@ -22,7 +22,12 @@ models:
     apiKey: '${DEEPSEEK_API_KEY}'
 
 controlPlane:
-  listen: 127.0.0.1:8080  # 无 API 认证，仅允许本机回环监听
+  listen: 127.0.0.1:8080  # 仅允许本机回环监听
+  auth:
+    enabled: true  # 默认开启；仅在可信本机环境中显式关闭
+    username: admin
+    password: '${ADMIN_PASSWORD}'
+    sessionTTL: 168h  # 登录后固定有效期，重启后端会清除所有会话
   runsDir: ./control-plane/backend/runs  # 相对工作区根目录，沿用已有归档
   scheduler:
     cronEnabled: false

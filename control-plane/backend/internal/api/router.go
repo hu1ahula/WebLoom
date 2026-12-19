@@ -70,7 +70,8 @@ func WithEvents(cfg platform.Config, q *store.Queries, events *run.Events, check
 		}
 		c.JSON(200, gin.H{"status": "ok"})
 	})
-	g := router.Group("/api")
+	g := router.Group("/api", func(c *gin.Context) { c.Header("Cache-Control", "no-store") })
+	registerAuth(g, cfg.Auth)
 	s.overview(g)
 	s.datasets(g)
 	s.data(g)

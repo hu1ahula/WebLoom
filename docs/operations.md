@@ -56,7 +56,7 @@ if (!(Test-Path .\config\.env)) { Copy-Item .\config\.env.example .\config\.env 
 .\start.ps1 -Check
 ```
 
-`-Check` 编译并离线检查所选服务，报告提交模式、凭证来源和脱敏 CDP 目标，不验证远程连通性、数据库版本、密钥有效性、Topic 或镜像。缺少所需数据库密码时失败。模型 Key 或 CDP 缺值时报告缺项，实际使用时由后端在入队及下发阶段检查。名为 `config.example.yaml` 的文件仅允许模板检查，不读取凭证。
+`-Check` 编译并离线检查所选服务，报告提交模式、凭证来源和脱敏 CDP 目标，不验证远程连通性、数据库版本、密钥有效性、Topic 或镜像。缺少所需数据库密码或开启认证时缺少管理员密码会使检查失败。模型 Key 或 CDP 缺值时报告缺项，实际使用时由后端在入队及下发阶段检查。名为 `config.example.yaml` 的文件仅允许模板检查，不读取凭证。
 
 **正式启动会处理已有工作。** 请先停止旧服务实例并核对排队任务及消费组。Control Plane 会领取队列中的 Run，可能产生模型费用；Data Sink 会消费保留消息、写库并推进位点。
 
@@ -79,7 +79,7 @@ npm.cmd ci       # 首次安装或依赖变更时执行
 npm.cmd run dev
 ```
 
-默认访问 `http://127.0.0.1:5173/`，以 Vite 输出为准。[开发代理](../control-plane/frontend/vite.config.ts)把 `/api` 转发至 `127.0.0.1:8080`。当前开发版 API 无登录认证，后端仅允许回环监听，不要对外暴露前端代理或后端端口。
+默认访问 `http://127.0.0.1:5173/`，以 Vite 输出为准。[开发代理](../control-plane/frontend/vite.config.ts)把 `/api` 转发至 `127.0.0.1:8080`。[管理员登录](#管理员登录)默认开启。后端仅允许回环监听，不要对外暴露开发服务器或后端端口。
 
 ### 停止与重启
 
@@ -100,6 +100,24 @@ npm.cmd run dev
 | `controlPlane` | `server.listen` → `listen`；将原 `scheduler` 和 `docker.maxConcurrency`、`docker.pollInterval` 合并至 `controlPlane.scheduler`。原 `docker.runsDir: ./runs` 对应 `controlPlane.runsDir: ./control-plane/backend/runs`，相对工作区根解析，已有归档不移动 |
 | `worker` | 原 `docker` 下的 `image`、`network`、`cpu`、`memoryMB`。`recordSink.type` → `worker.recordSink`，`recordSink.kafka.loopbackHost` → `worker.kafkaLoopbackHost` |
 | `dataSink` | 保持 `groupId`、`deadLetterTopic`、`maxFetchBytes`；将 `dataSink.service` 下各项上移至 `dataSink`，按需保留 `dataSink.database` |
+
+### 管理员登录
+
+**已有配置升级**：在选定 YAML 同目录的 `.env` 中增加 `ADMIN_PASSWORD`，使用独立、非空的强密码，最多 72 个 UTF-8 字节。没有默认密码。省略整个 `auth` 或 `enabled` 仍启用认证，默认值如下。修改已有 `controlPlane` 时保留其他字段：
+
+```yaml
+controlPlane:
+  auth:
+    enabled: true
+    username: admin
+    password: '${ADMIN_PASSWORD}'
+    sessionTTL: 168h
+```
+
+- `username` 不含首尾空白，最多 128 字节。密码只在本地 `.env` 或进程环境提供，不复用数据库、模型、浏览器凭证变量。统一启动时 Launcher 生成带随机盐的 bcrypt 哈希（成本 12），只向 Control Plane 传递管理员名、哈希与会话配置。无需手工生成哈希，也无需数据库迁移。仅运行 Data Sink 或迁移不要求管理员密码。
+- 在 `/login` 登录。会话从登录时开始计时，`sessionTTL` 为 1 秒至 365 天的整秒时长，默认 168 小时，不自动续期。侧栏底部可退出当前会话；修改密码后重启 Control Plane，所有会话失效。连续失败 5 次后暂停登录 1 分钟。
+- 仅在可信本机上可显式设置 `controlPlane.auth.enabled: false`，此时工作台跳过登录，所有本机程序可直接操作业务 API。两种模式均保留回环监听和跨站写入保护。
+- 开发环境使用同源 `/api` 代理。部署时使用独立站点和 HTTPS，反向代理须覆盖 `X-Forwarded-Proto: https`，转发 Cookie、保留原始 Host，禁止缓存认证和业务响应。避免记录请求体、Cookie 和 Set-Cookie。Cookie 不按端口隔离，不要与不可信应用共用主机名。不要直接公开 Vite 开发服务器。
 
 ### 配置切换与回退
 
@@ -144,6 +162,7 @@ npm.cmd run dev
 | 入库行数超过确认数 | 核对重复提交、数据库成功后位点未确认导致的重放。原始表允许重复，不按业务键覆盖 |
 | `records=0` 或提交结果未知 | 查看首次工具异常、来源限制、Schema、配额与 Kafka 发送错误。确认超时可能已经发送，重跑前核对历史和实际入库情况 |
 | 任务一直排队 | 检查 Control Plane 进程、Docker 可用性、当前运行数与 `controlPlane.scheduler.maxConcurrency`。`GET /healthz` 检查 PostgreSQL 与 Docker，不检查 Kafka、模型或浏览器 |
+| 登录页显示无法确认登录状态 | 检查前后端是否同步升级、同源 `/api/auth/session` 是否可用。确认已配置管理员密码，勿在日志中打印密码或 Cookie |
 | 前端 API 返回 502 | 核对后端监听端口和启动日志。Kafka 模式下 Data Sink 启动失败会阻止 Control Plane 启动 |
 
 执行详情的「数据」对应 `GET /api/runs/:id/records`，其中 `total` 为当前数据库行数。手动刷新可看到后续入库的批次。Run 终态不会随 Data Sink 的处理结果改变。

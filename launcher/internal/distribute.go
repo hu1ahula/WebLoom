@@ -1,10 +1,13 @@
 package launcher
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 type Plan struct {
@@ -34,7 +37,7 @@ type resolvedDB struct {
 
 func (c config) distribute(target Target, s *secrets) (Plan, error) {
 	p := Plan{Mode: c.Worker.RecordSink, Template: s.template}
-	p.Exclude = []string{"CONTROL_DB_PASSWORD", "SINK_DB_PASSWORD", "CRAWL_MODEL_API_KEY", "CRAWL_CDP_ENDPOINT", "DB_PASSWORD", "BROWSER_CDP_ENDPOINT", string(c.Database.Password), string(c.DataSink.Database.Password), string(c.Browser.CDPEndpoint)}
+	p.Exclude = []string{string(c.ControlPlane.Auth.Password), "CONTROL_DB_PASSWORD", "SINK_DB_PASSWORD", "CRAWL_MODEL_API_KEY", "CRAWL_CDP_ENDPOINT", "DB_PASSWORD", "BROWSER_CDP_ENDPOINT", string(c.Database.Password), string(c.DataSink.Database.Password), string(c.Browser.CDPEndpoint)}
 	for _, m := range c.Models {
 		p.Exclude = append(p.Exclude, string(m.APIKey))
 	}
@@ -124,8 +127,23 @@ func (c config) controlInput(db resolvedDB, s *secrets) ([]byte, error) {
 	if w.RecordSink == "kafka" {
 		records["kafka"] = object{"brokers": c.Kafka.Brokers, "topic": c.Kafka.Topic, "loopbackHost": w.KafkaLoopbackHost}
 	}
+	auth := object{"enabled": cp.Auth.Enabled}
+	if cp.Auth.Enabled {
+		password, err := s.resolve("controlPlane.auth.password", cp.Auth.Password, true)
+		if err != nil {
+			return nil, err
+		}
+		if s.template {
+			password = rand.Text() // Validate the real wire format without reading a secret.
+		}
+		hash, err := bcrypt.GenerateFromPassword([]byte(password), 12)
+		if err != nil {
+			return nil, errors.New("管理员密码哈希生成失败，请确认密码不超过 72 个 UTF-8 字节")
+		}
+		auth["username"], auth["passwordHash"], auth["sessionTTL"] = cp.Auth.Username, string(hash), cp.Auth.SessionTTL
+	}
 	return line(object{
-		"database": db, "server": object{"listen": cp.Listen},
+		"database": db, "server": object{"listen": cp.Listen}, "auth": auth,
 		"docker": object{"image": w.Image, "network": w.Network, "cpu": w.CPU, "memoryMB": w.MemoryMB,
 			"maxConcurrency": schedule.MaxConcurrency, "pollInterval": schedule.PollInterval, "runsDir": cp.RunsDir},
 		"scheduler":  object{"cronEnabled": schedule.CronEnabled, "timezone": schedule.Timezone},

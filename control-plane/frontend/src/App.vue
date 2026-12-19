@@ -6,8 +6,10 @@ import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } f
 import { Button } from '@/components/ui/button'
 import Sidebar from '@/components/Sidebar.vue'
 import { useWorkspace } from '@/stores/workspace'
+import { useAuth } from '@/stores/auth'
 
 const route = useRoute()
+const auth = useAuth()
 const workspace = useWorkspace()
 const nextTheme = computed(() => workspace.dark ? '浅色模式' : '深色模式')
 const heading = computed(() => {
@@ -16,7 +18,7 @@ const heading = computed(() => {
   if (route.name === 'task-new') return route.query.copyFrom ? '复制采集任务' : '新建采集任务'
   if (route.name === 'dataset-edit') return '编辑数据集'
   if (route.name === 'dataset-new') return route.query.copyFrom ? '复制数据集' : '新建数据集'
-  return route.meta.page.title
+  return route.meta.page?.title
 })
 const drawer = ref(false)
 const desktop = window.matchMedia('(min-width: 768px)')
@@ -27,7 +29,8 @@ onUnmounted(() => desktop.removeEventListener('change', closeDrawer))
 </script>
 
 <template>
-  <div class="workspace">
+  <RouterView v-if="route.name === 'login'" />
+  <div v-else-if="auth.allowed" class="workspace">
     <Sidebar class="desktop-sidebar" :collapsed="workspace.collapsed"
       @toggle="workspace.collapsed = !workspace.collapsed" />
     <main class="flex min-w-0 flex-1 flex-col">

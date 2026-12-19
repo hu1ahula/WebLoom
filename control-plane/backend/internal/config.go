@@ -18,6 +18,7 @@ import (
 	_ "time/tzdata"
 
 	"github.com/joho/godotenv"
+	"golang.org/x/crypto/bcrypt"
 	"gopkg.in/yaml.v3"
 )
 
@@ -96,7 +97,35 @@ func (s RecordSink) validate() error {
 	return nil
 }
 
+type Auth struct {
+	Enabled      *bool         `yaml:"enabled"`
+	Username     string        `yaml:"username"`
+	PasswordHash string        `yaml:"passwordHash" json:"-"`
+	SessionTTL   time.Duration `yaml:"sessionTTL"`
+}
+
+func (a Auth) IsEnabled() bool { return a.Enabled == nil || *a.Enabled }
+
+func defaultAuth() Auth { return Auth{Username: "admin", SessionTTL: 7 * 24 * time.Hour} }
+
+func (a Auth) validate() error {
+	if !a.IsEnabled() {
+		return nil
+	}
+	if a.Username == "" || strings.TrimSpace(a.Username) != a.Username || len(a.Username) > 128 || strings.ContainsAny(a.Username, "\r\n") {
+		return errors.New("auth.username 不能为空、含首尾空白或超过 128 字节")
+	}
+	if a.SessionTTL < time.Second || a.SessionTTL > 365*24*time.Hour || a.SessionTTL%time.Second != 0 {
+		return errors.New("auth.sessionTTL 必须是 1 秒至 365 天之间的整秒时长")
+	}
+	if cost, err := bcrypt.Cost([]byte(a.PasswordHash)); err != nil || cost != 12 || !regexp.MustCompile(`^\$2a\$12\$[./A-Za-z0-9]{53}$`).MatchString(a.PasswordHash) {
+		return errors.New("管理员密码缺失或哈希无效，请配置 ADMIN_PASSWORD（最多 72 个 UTF-8 字节）")
+	}
+	return nil
+}
+
 type Config struct {
+	Auth       Auth       `yaml:"auth"`
 	RecordSink RecordSink `yaml:"recordSink"`
 	Scheduler  Scheduling `yaml:"scheduler"`
 	Database   Database   `yaml:"database"`
@@ -187,7 +216,7 @@ func LoadConfig(filename string) (Config, error) {
 	if filename == "-" {
 		return ReadManagedConfig(os.Stdin)
 	}
-	var c Config
+	c := Config{Auth: defaultAuth()}
 	f, err := os.Open(filename)
 	if err != nil {
 		return c, err
@@ -209,6 +238,19 @@ func LoadConfig(filename string) (Config, error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return Config{}, errors.New("无法读取配置文件同目录的 .env，请检查文件和权限")
 	}
+	// Standalone mode has no launcher. Never retain the administrator password as a Worker credential.
+	c.Auth.PasswordHash = ""
+	if c.Auth.IsEnabled() {
+		password := c.Credential("ADMIN_PASSWORD")
+		if strings.TrimSpace(password) != "" && len(password) <= 72 {
+			hash, err := bcrypt.GenerateFromPassword([]byte(password), 12)
+			if err != nil {
+				return Config{}, errors.New("管理员密码哈希生成失败")
+			}
+			c.Auth.PasswordHash = string(hash)
+		}
+	}
+	delete(c.fileEnv, "ADMIN_PASSWORD")
 	return c.finishConfig()
 }
 
@@ -219,6 +261,7 @@ func ReadManagedConfig(r io.Reader) (Config, error) {
 		Config      `yaml:",inline"`
 		Credentials map[string]string `yaml:"credentials"`
 	}
+	doc.Config.Auth = defaultAuth()
 	d := yaml.NewDecoder(bytes.NewReader(line))
 	d.KnownFields(true)
 	if err != nil || d.Decode(&doc) != nil || d.Decode(new(any)) != io.EOF {
@@ -251,6 +294,12 @@ func (c Config) ValidateServer() error {
 	if host != "localhost" && !net.ParseIP(host).IsLoopback() {
 		return errors.New("开发模式仅允许本机监听，请将 server.listen 设为 127.0.0.1:8080 等回环地址")
 	}
+	if err := c.Auth.validate(); err != nil {
+		return err
+	}
+	if strings.EqualFold(c.Browser.EndpointEnv, "ADMIN_PASSWORD") {
+		return errors.New("浏览器凭证不能使用管理员密码变量")
+	}
 	if err := c.RecordSink.validate(); err != nil {
 		return err
 	}
@@ -270,7 +319,7 @@ func (c Config) ValidateServer() error {
 	for i, m := range c.Models {
 		u, err := url.Parse(m.BaseURL)
 		if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
-			(u.Scheme != "http" && u.Scheme != "https") || strings.TrimSpace(m.ID) == "" || seen[m.ID] || m.KeyEnv == "" {
+			(u.Scheme != "http" && u.Scheme != "https") || strings.TrimSpace(m.ID) == "" || seen[m.ID] || m.KeyEnv == "" || strings.EqualFold(m.KeyEnv, "ADMIN_PASSWORD") {
 			return fmt.Errorf("models[%d] 的模型 ID、地址或凭证引用无效", i)
 		}
 		seen[m.ID] = true

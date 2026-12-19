@@ -28,7 +28,7 @@ control-plane/
 
 ## 前端代码入口
 
-[main.ts](./frontend/src/main.ts) 注册路由和 Pinia，[navigation.ts](./frontend/src/navigation.ts) 定义一级导航。[App.vue](./frontend/src/App.vue) 维护布局、抽屉导航和主题切换，[workspace.ts](./frontend/src/stores/workspace.ts) 保存工作台偏好。通用组件位于 [components/](./frontend/src/components/)，API 请求经 [lib/api.ts](./frontend/src/lib/api.ts) 发送，开发代理见 [vite.config.ts](./frontend/vite.config.ts)。
+[main.ts](./frontend/src/main.ts) 注册路由和 Pinia，结合[会话状态](./frontend/src/stores/auth.ts)控制[登录页](./frontend/src/views/LoginPage.vue)与工作台之间的跳转，[navigation.ts](./frontend/src/navigation.ts) 定义一级导航。[App.vue](./frontend/src/App.vue) 维护布局、抽屉导航和主题切换，[workspace.ts](./frontend/src/stores/workspace.ts) 保存工作台偏好。通用组件位于 [components/](./frontend/src/components/)，API 请求经 [lib/api.ts](./frontend/src/lib/api.ts) 发送，开发代理见 [vite.config.ts](./frontend/vite.config.ts)。
 
 | 功能 | 视图 | 主要逻辑与组件 |
 | --- | --- | --- |
@@ -47,7 +47,7 @@ control-plane/
 | 模块 | 职责与定位 |
 | --- | --- |
 | [config.go](./backend/internal/config.go)、[db.go](./backend/internal/db.go) | 受管标准输入和独立 YAML、配置校验、Worker 环境、pgx 连接池、结构检查与显式迁移 |
-| [api/](./backend/internal/api/) | `router.go` 注册路由、健康检查和跨站写入保护；`dataset.go`、`task.go`、`run.go` 管理业务对象；`monitor.go`、`sse.go` 处理监控与下载；`data.go`、`export.go` 处理数据查看与导出 |
+| [api/](./backend/internal/api/) | `router.go` 注册路由、健康检查和跨站写入保护；`auth.go` 处理登录、内存 Session 和业务接口认证；`dataset.go`、`task.go`、`run.go` 管理业务对象；`monitor.go`、`sse.go` 处理监控与下载；`data.go`、`export.go` 处理数据查看与导出 |
 | [dataset/](./backend/internal/dataset/) | 数据集读写和引用保护；`schema.go` 校验 Draft-07 子集、获取路径并剔除展示属性 |
 | [task/](./backend/internal/task/) | 校验任务定义、模型、入口、执行限制和 Cron，计算下一次计划时间 |
 | [run/](./backend/internal/run/) | `run.go` 入队、解析模型和校验终态；`snapshot.go` 组装任务输入；`events.go` 处理事件、脱敏、归档和进度恢复 |

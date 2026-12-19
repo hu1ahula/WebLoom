@@ -33,6 +33,7 @@ flowchart TB
 
 - 根目录 [start.ps1](../start.ps1) 和 [start.sh](../start.sh) 调用同一个[独立 Go 启动器](../launcher/main.go)，读取 `config/config.yaml`，按字段从进程环境或同目录 `.env` 解析凭证，通过标准输入[分别发送必要配置](../launcher/internal/distribute.go)，管理两个独立服务进程。Kafka 模式下先等待 Data Sink 发出 `sink.ready`，再启动 Control Plane；local 模式只启动 Control Plane。启动器不参与任务执行或数据转发。
 - 统一启动时，两进程由[同一个启动器管理](../launcher/internal/process.go)。任一进程异常退出，启动器会请求另一个退出。需要互不影响地重启时，分别使用 `-ControlPlane`、`-DataSink` 启动。两种方式都使用各自的数据库连接池。
+- [管理员认证](./operations.md#管理员登录)默认开启。Launcher 把管理员密码转换为 bcrypt 哈希后交给 Control Plane。后端使用内存 Session 与 HttpOnly Cookie 统一保护业务 API、SSE、导出和下载。Worker 与 Data Sink 不接收管理员凭证或会话。
 - 前端开发服务器、Docker Engine、PostgreSQL、Kafka、模型服务和 Browserless 独立管理。只有平台调度的 Worker 必须使用容器。Data Sink 另有[可选镜像](../data-sink/Dockerfile)。
 
 ## 2. 从数据集到一次执行

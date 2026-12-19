@@ -1,13 +1,14 @@
-import { createApp, watchEffect } from 'vue'
+import { createApp, watch, watchEffect } from 'vue'
 import { createPinia } from 'pinia'
 import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
 import { pages, type Page } from './navigation'
 import { persistWorkspace, useWorkspace } from './stores/workspace'
+import { useAuth } from './stores/auth'
 import './style.css'
 
 declare module 'vue-router' {
-  interface RouteMeta { page: Page }
+  interface RouteMeta { page?: Page }
 }
 
 const OverviewPage = () => import('./views/OverviewPage.vue')
@@ -28,6 +29,7 @@ watchEffect(() => document.documentElement.classList.toggle('dark', workspace.da
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
+    { path: '/login', name: 'login', component: () => import('./views/LoginPage.vue') },
     ...pages.map(page => ({
       path: page.path, name: page.name, meta: { page },
       component: page.name === 'overview' ? OverviewPage : page.name === 'runs' ? RunsPage : page.name === 'data' ? DataPage : page.name === 'datasets' ? DatasetsPage : TasksPage,
@@ -40,9 +42,34 @@ const router = createRouter({
   ],
   scrollBehavior: () => ({ top: 0 }),
 })
+const auth = useAuth()
+const initial = auth.check()
+function loginRoute(path: string) {
+  return { name: 'login', query: path === '/' ? {} : { redirect: path }, replace: true }
+}
+function destination(path: unknown) {
+  if (typeof path !== 'string' || !/^\/(?![\/\\])/.test(path)) return '/'
+  const to = router.resolve(path)
+  return to.meta.page ? to.fullPath : '/'
+}
+router.beforeEach(async to => {
+  await initial
+  if (!auth.allowed && to.name !== 'login') return loginRoute(to.fullPath)
+  if (auth.allowed && to.name === 'login') return destination(to.query.redirect)
+})
+watch(() => auth.allowed, allowed => {
+  const current = router.currentRoute.value
+  if (!current.name) return
+  if (!allowed && current.name !== 'login') void router.replace(loginRoute(current.fullPath))
+  if (allowed && current.name === 'login') void router.replace(destination(current.query.redirect))
+}, { flush: 'post' })
+window.addEventListener('webloom:unauthorized', auth.invalidate)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && auth.session?.enabled && !auth.busy) void auth.check()
+})
 router.afterEach((to, _from, failure) => {
   if (failure) return
-  document.title = `${to.meta.page.title} · Crawler`
+  document.title = `${to.meta.page?.title ?? '登录'} · WebLoom`
 })
 app.use(router)
 router.isReady().then(() => app.mount('#app'))

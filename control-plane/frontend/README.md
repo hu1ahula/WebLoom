@@ -20,7 +20,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-打开 [Vite](./vite.config.ts) 输出的本机地址，默认端口 `5173`。开发代理将同源 `/api` 请求转发至 `http://127.0.0.1:8080`。如果修改后端监听端口，需同步调整代理目标。开发版无 API 认证，不要将 Vite 或后端代理对外开放。
+打开 [Vite](./vite.config.ts) 输出的本机地址，默认端口 `5173`。开发代理将同源 `/api` 请求转发至 `http://127.0.0.1:8080`。如果修改后端监听端口，需同步调整代理目标。默认使用[单管理员登录](../../docs/operations.md#管理员登录)，需配套升级后端。浏览器通过同源 HttpOnly Cookie 访问 API，工作台不持久化凭证。不要将 Vite 或后端代理对外开放。
 
 ## 构建与验证
 
@@ -36,6 +36,7 @@ npm.cmd run dev
 [页面与交互设计](./pages.md)集中说明首次采集、任务配置、执行控制与数据导出。前后端调用关系见[项目结构](../project-structure.md)。
 
 - [应用入口与路由](./src/main.ts) · [导航定义](./src/navigation.ts) · [工作台布局](./src/App.vue)
+- [登录页](./src/views/LoginPage.vue) · [会话状态](./src/stores/auth.ts) · [路由与登录跳转](./src/main.ts)
 - [界面偏好](./src/stores/workspace.ts) · [主题与布局样式](./src/style.css) · [shadcn-vue 配置](./components.json)
 - [概览仪表盘](./src/views/OverviewPage.vue) · [分区刷新](./src/overview/useOverview.ts) · [采集统计与模型用量](./src/overview/Statistics.vue) · [按需加载的 ECharts 图表](./src/overview/Chart.vue) · [视觉参考](./example/image.png)
 - [任务列表](./src/views/TasksPage.vue) · [编辑器](./src/views/TaskEditor.vue) · [任务组件与逻辑](./src/tasks/) · [浏览器测试](./test/tasks.spec.ts)

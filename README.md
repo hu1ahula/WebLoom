@@ -94,7 +94,9 @@ worker:
 
 保留 `image`、`cpu`、`memoryMB` 等其他字段。`-p webloom` 创建的默认网络是 `webloom_default`。加入该网络后，Worker 可以用服务名访问 `kafka` 和 `browserless`，即使 Kafka 广播的是 `localhost`。宿主机上的 Data Sink 仍使用原始 Broker 地址。
 
-在 `config/.env` 中填写其余两项：
+在 `config/.env` 中填写以下三项：
+
+- `ADMIN_PASSWORD`：工作台管理员密码，使用独立的强密码，最多 72 个 UTF-8 字节。默认用户名 `admin`，没有默认密码。旧配置升级也需设置此项，详见[管理员登录](./docs/operations.md#管理员登录)。
 
 - `DEEPSEEK_API_KEY`：模型密钥。使用其他供应商时，同步调整 `config/config.yaml` 中的 `models[]`，包括实际模型 ID、`baseURL` 和密钥变量引用。
 - `BROWSER_CDP_ENDPOINT`：填写 Worker 可访问的完整 Browserless WebSocket 地址。同一 Compose 网络内使用主机 `browserless`、端口 `3000`，查询参数 `token` 使用第 2 步的令牌值。请直接填写完整值，`.env` 不支持嵌套引用。
@@ -125,7 +127,7 @@ npm ci
 npm run dev
 ```
 
-打开 Vite 输出的本机地址，默认端口为 `5173`。开发版没有登录认证，请勿将前端代理或后端 API 暴露到公网。
+打开 Vite 输出的本机地址，默认端口为 `5173`。使用管理员账号和刚设置的密码登录。请勿将开发服务器或后端 API 直接暴露到公网。
 
 ### 6. 完成第一次采集
 

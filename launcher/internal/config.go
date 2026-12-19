@@ -71,6 +71,13 @@ type consumer struct {
 	RetryMax                *string `yaml:"retryMax"`
 }
 
+type authConfig struct {
+	Enabled    bool
+	Username   string
+	Password   reference
+	SessionTTL string `yaml:"sessionTTL"`
+}
+
 type config struct {
 	Database database
 	Kafka    struct {
@@ -82,6 +89,7 @@ type config struct {
 	}
 	Models       []model
 	ControlPlane struct {
+		Auth      authConfig
 		Listen    string
 		RunsDir   string `yaml:"runsDir"`
 		Scheduler struct {
@@ -116,6 +124,7 @@ func Load(root, path string, target Target, check bool) (Plan, error) {
 		return Plan{}, errors.New("无法读取统一配置，请按 docs/operations.md 准备 config/config.yaml")
 	}
 	var cfg config
+	cfg.ControlPlane.Auth = authConfig{Enabled: true, Username: "admin", Password: "ADMIN_PASSWORD", SessionTTL: "168h"}
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if dec.Decode(&cfg) != nil || dec.Decode(new(any)) != io.EOF {
@@ -163,8 +172,16 @@ func (c config) validate(target Target) error {
 	// Only credential fields may refer to environment variables.
 	w, cp, s := c.Worker, c.ControlPlane, c.DataSink
 	values := []string{c.Database.Host, c.Database.Name, c.Database.User, c.Database.SSLMode, c.Kafka.Topic, cp.Listen, cp.RunsDir, cp.Scheduler.Timezone, cp.Scheduler.PollInterval, w.Image, w.Network, w.KafkaLoopbackHost, s.GroupID, s.DeadLetterTopic}
+	values = append(values, cp.Auth.Username, cp.Auth.SessionTTL)
+	refs := []reference{c.Database.Password, s.Database.Password, c.Browser.CDPEndpoint}
 	for _, m := range c.Models {
 		values = append(values, m.ID, m.BaseURL)
+		refs = append(refs, m.APIKey)
+	}
+	for _, ref := range refs {
+		if ref != "" && strings.EqualFold(string(ref), string(cp.Auth.Password)) {
+			return errors.New("管理员密码必须使用独立的变量，不能复用数据库、模型或浏览器凭证引用")
+		}
 	}
 	for _, v := range []*string{s.Database.User, s.StartupTimeout, s.ShutdownTimeout, s.RetryInitial, s.RetryMax} {
 		if v != nil {
