@@ -12,10 +12,10 @@ const toggleLabel = computed(() => props.mobile ? '关闭导航' : props.collaps
 <template>
   <aside class="sidebar" :class="{ collapsed }">
     <div class="brand-row">
-      <RouterLink to="/" class="flex items-center gap-2.5 overflow-hidden" aria-label="Crawler 首页"
+      <RouterLink to="/" class="flex items-center gap-2.5 overflow-hidden md:max-xl:gap-1.5" aria-label="WebLoom 首页"
         :inert="collapsed" :aria-hidden="collapsed" @click="$emit('navigate')">
         <img src="/crawler.svg" alt="" class="size-8 shrink-0" />
-        <strong class="text-[19px] font-semibold tracking-[-.035em]">Crawler</strong>
+        <strong class="text-[19px] font-semibold tracking-[-.035em]">WebLoom</strong>
       </RouterLink>
       <Button variant="ghost" size="icon-sm" class="rounded-lg text-muted-foreground"
         :aria-label="toggleLabel" :title="toggleLabel" :aria-expanded="mobile ? undefined : !collapsed" @click="$emit('toggle')">
