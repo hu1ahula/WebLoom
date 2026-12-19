@@ -10,6 +10,7 @@ import RunId from './RunId.vue'
 import RunActions from './RunActions.vue'
 import StatusBadge from './StatusBadge.vue'
 import RunResources from './RunResources.vue'
+import RunRecords from './RunRecords.vue'
 
 const props = defineProps<{ id: string }>()
 const emit = defineEmits<{ close: []; changed: [newId?: string] }>()
@@ -80,7 +81,11 @@ function changed(newId?: string) {
               </section>
             </div>
             <pre v-else-if="tab === 'snapshot'" class="run-code">{{ JSON.stringify(run.taskSnapshot, null, 2) }}</pre>
-            <RunResources v-else :run="run" :tab="tab" :events="events" :sink="run.result.sink || sink" />
+            <template v-else-if="tab === 'records'">
+              <p v-if="(run.result.sink || sink) === 'local'" class="run-note">本次执行使用本地提交，归档后可在「产物」下载 records.jsonl。</p>
+              <RunRecords v-else :run="run" />
+            </template>
+            <RunResources v-else :run="run" :tab="tab" :events="events" />
           </div>
           <footer class="flex flex-wrap items-center gap-2 border-t px-4 py-4 sm:px-7">
             <span class="mr-auto text-xs text-muted-foreground">{{ active(run.status) ? connection : '执行已结束' }}</span>

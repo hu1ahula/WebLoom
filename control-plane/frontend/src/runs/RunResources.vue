@@ -1,18 +1,15 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
-import { Download, RefreshCw } from '@lucide/vue'
-import { parse, stringify } from 'lossless-json'
+import { Download } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { api, ApiError, message, request } from '@/lib/api'
-import { active, count, dateTime, records, type RunDetail, type WorkerEvent } from './model'
-import Pager from './Pager.vue'
+import { active, count, type RunDetail, type WorkerEvent } from './model'
 import EventTimeline from './EventTimeline.vue'
 import RunConversation from './RunConversation.vue'
 import type { Message } from './conversation'
 
 interface Artifact { name: string; size: number }
-interface RecordPage { total: number; items: { data: unknown; submittedAt: string }[] }
-const props = defineProps<{ run: RunDetail; sink: string; events: WorkerEvent[]; tab: 'events' | 'session' | 'records' | 'artifacts' }>()
+const props = defineProps<{ run: RunDetail; events: WorkerEvent[]; tab: 'events' | 'session' | 'artifacts' }>()
 const live = computed(() => active(props.run.status))
 const base = `runs/${props.run.id}/`
 const page = ref(1)
@@ -22,7 +19,6 @@ const history = shallowRef<WorkerEvent[]>([])
 const session = shallowRef<Message[]>([])
 const unavailable = ref(false)
 const artifacts = shallowRef<Artifact[]>([])
-const data = shallowRef<RecordPage>()
 const loading = ref(false)
 const more = ref(false)
 const error = ref('')
@@ -30,25 +26,16 @@ const downloading = ref('')
 const downloadError = ref('')
 let current: AbortController | undefined
 const downloadRequest = new AbortController()
-const notice = computed(() => {
-  if (props.tab === 'records' && props.sink === 'local') return '本次执行使用本地提交，归档后可在「产物」下载 records.jsonl。'
-  return ''
-})
 async function load() {
   current?.abort()
-  if (notice.value || (live.value && (props.tab === 'events' || props.tab === 'session'))) return
+  if (live.value && props.tab !== 'artifacts') return
   const { signal } = current = new AbortController()
   loading.value = true
   error.value = ''
   unavailable.value = false
   const offset = (page.value - 1) * limit
   try {
-    if (props.tab === 'records') {
-      const response = await request(`${base}records?limit=${limit}&offset=${offset}`, { signal })
-      // Preserve large integer fields when displaying arbitrary JSONB objects.
-      const result = parse(await response.text()) as { total: unknown; items: RecordPage['items'] }
-      if (!signal.aborted) data.value = { total: Number(result.total), items: result.items }
-    } else if (props.tab === 'artifacts') {
+    if (props.tab === 'artifacts') {
       const files = await api<Artifact[]>(base+'artifacts', { signal })
       if (!signal.aborted) artifacts.value = files
     } else {
@@ -82,28 +69,15 @@ async function download(file: Artifact) {
   } catch (e) { downloadError.value = message(e) }
   finally { downloading.value = '' }
 }
-watch([page, live, notice], load, { immediate: true })
+watch([page, live], load, { immediate: true })
 onUnmounted(() => { current?.abort(); downloadRequest.abort() })
 </script>
 
 <template>
-  <p v-if="notice" class="run-note">{{ notice }}</p>
-  <p v-else-if="error" class="run-note" role="alert">{{ error }} <Button variant="outline" size="sm" @click="load">重试</Button></p>
+  <p v-if="error" class="run-note" role="alert">{{ error }} <Button variant="outline" size="sm" @click="load">重试</Button></p>
   <p v-else-if="loading" class="run-note">加载中…</p>
   <template v-else>
-    <template v-if="tab === 'records' && data">
-      <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span>Worker 已提交 {{ count(records(run)) }} 条 · 数据库已入库 {{ count(data.total) }} 行</span>
-        <Button size="icon-sm" variant="outline" aria-label="刷新入库数据" @click="load"><RefreshCw /></Button>
-      </div>
-      <p v-if="!data.total" class="run-note">暂未查到入库记录，提交后可能需要等待消费。</p>
-      <details v-for="(row, i) in data.items" :key="i" class="run-item">
-        <summary>记录 {{ (page - 1) * limit + i + 1 }} · {{ dateTime(row.submittedAt) }}</summary>
-        <pre class="run-code">{{ stringify(row.data, null, 2) }}</pre>
-      </details>
-      <Pager v-if="data.total > limit" :page="page" :total="data.total" :size="limit" @change="page = $event" />
-    </template>
-    <template v-else-if="tab === 'artifacts'">
+    <template v-if="tab === 'artifacts'">
       <p v-if="!artifacts.length" class="run-note">暂无可下载的产物</p>
       <p v-if="downloadError" class="run-note" role="alert">{{ downloadError }}</p>
       <div v-for="file in artifacts" :key="file.name" class="run-item flex items-center gap-2">

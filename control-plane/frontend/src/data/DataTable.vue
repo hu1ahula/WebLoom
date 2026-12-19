@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ChevronRight, Copy } from '@lucide/vue'
 import NestedValue from './NestedValue.vue'
 import { cell, clamp, json, link, numberField, stamp, text, title, type Row, type Column } from './model'
-const props = defineProps<{ rows: Row[]; visible: Column[]; columns: Column[] }>()
+const props = defineProps<{ rows: Row[]; visible: Column[]; columns: Column[]; offset?: number }>()
+const emit = defineEmits<{ viewport: [index: number, edge: -1 | 0 | 1] }>()
 const scroller = ref<HTMLDivElement>()
 const expanded = ref(-1), raw = ref(false), notice = ref('')
 const width = ref(0)
@@ -13,7 +14,42 @@ onMounted(() => {
   observer.observe(scroller.value!)
 })
 onUnmounted(() => { observer?.disconnect(); clearTimeout(timer) })
-watch(() => props.rows, () => { expanded.value = -1; scroller.value?.scrollTo({ top: 0 }) })
+let lastTop = 0
+watch(() => props.rows, async (rows, previous) => {
+  const pane = scroller.value!
+  // In a sliding window keep the first shared row at the same screen position.
+  const i = Math.max(0, previous.indexOf(rows[0]!))
+  if (props.offset == null || !rows.includes(previous[i]!)) {
+    expanded.value = -1
+    pane.scrollTop = lastTop = 0
+    return
+  }
+  if (expanded.value >= 0) expanded.value = rows.indexOf(previous[expanded.value]!)
+  if (rows[0] === previous[0]) return
+  const anchor = pane.querySelectorAll<HTMLElement>('.data-line')[i]!
+  const top = anchor.offsetTop - pane.scrollTop
+  await nextTick()
+  if (anchor.isConnected) {
+    pane.scrollTop = anchor.offsetTop - top
+    lastTop = pane.scrollTop
+  }
+})
+function scroll() {
+  const pane = scroller.value!
+  if (props.offset == null || pane.scrollTop === lastTop) return
+  const { scrollTop, scrollHeight, clientHeight } = pane
+  const down = scrollTop > lastTop
+  lastTop = scrollTop
+  const remaining = scrollHeight - clientHeight - scrollTop
+  const lines = pane.querySelectorAll<HTMLElement>('.data-line')
+  let i = lines.length - 1
+  // Highlight the page at the viewport center, including a short final page at the bottom.
+  if (remaining > 1) {
+    while (i > 0 && lines[i]!.offsetTop > scrollTop + clientHeight / 2) i--
+  }
+  const edge = down && remaining < 80 ? 1 : !down && scrollTop < 80 ? -1 : 0
+  emit('viewport', props.offset + i, edge)
+}
 const layout = computed(() => {
   const sizes = props.visible.map(c => c.width ?? (c.type === 'integer' ? 201 : c.type === 'time' ? 188 : numberField(c) || c.type === 'boolean' ? 115 : 205))
   const gap = Math.max(0, width.value - 44 - sizes.reduce((a, b) => a + b, 0))
@@ -51,7 +87,7 @@ function value(row: Row, col: Column) {
 const displayed = computed(() => props.rows.map(row => props.visible.map(col => value(row, col))))
 </script>
 <template>
-  <div ref="scroller" class="data-scroll">
+  <div ref="scroller" class="data-scroll" @scroll="scroll">
     <table class="data-table" :style="{ width: `${tableWidth}px` }" aria-label="采集数据">
       <colgroup><col style="width:44px" /><col v-for="(col,i) in visible" :key="col.name" :style="{ width: `${layout[i]}px` }" /></colgroup>
       <thead><tr><th><span class="sr-only">展开</span></th>
@@ -62,9 +98,9 @@ const displayed = computed(() => props.rows.map(row => props.visible.map(col => 
         </th>
       </tr></thead>
       <tbody>
-        <template v-for="(row,i) in rows" :key="i">
+        <template v-for="(row,i) in rows" :key="(offset ?? 0) + i">
           <tr class="data-line" :class="{ expanded: expanded === i }" @click="toggle(i)">
-            <td><button :aria-label="`${expanded === i ? '收起' : '展开'}第 ${i+1} 条`" :aria-expanded="expanded === i" @click.stop="toggle(i)"><ChevronRight :class="{ 'rotate-90': expanded === i }" /></button></td>
+            <td><button :aria-label="`${expanded === i ? '收起' : '展开'}第 ${(offset ?? 0) + i + 1} 条`" :aria-expanded="expanded === i" @click.stop="toggle(i)"><ChevronRight :class="{ 'rotate-90': expanded === i }" /></button></td>
             <td v-for="(item,j) in displayed[i]" :key="visible[j]!.name" :class="{ numeric: numberField(visible[j]!), faint: item.empty || visible[j]!.name === stamp.name }">
               <div class="cell" :title="item.text">
                 <a v-if="item.href" :href="item.href" class="truncate" target="_blank" rel="noopener noreferrer" @click.stop>{{ item.text }}</a>

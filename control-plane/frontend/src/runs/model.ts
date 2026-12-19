@@ -1,3 +1,5 @@
+import type { Schema } from '@/datasets/model'
+
 export const statuses = {
   queued: '排队中', starting: '启动中', running: '运行中', cancelling: '取消中',
   completed: '已完成', failed: '失败', cancelled: '已取消', timeout: '超时',
@@ -23,9 +25,12 @@ export interface Run {
 }
 export interface RunRow extends Run { totalCount: number }
 export interface RunDetail extends Run {
-  taskSnapshot: { instruction: {
-    name: string; goal?: string; scope?: string; strategy?: string; entryURLs?: string[]; completionCriteria?: string
-  } }
+  taskSnapshot: {
+    instruction: {
+      name: string; goal?: string; scope?: string; strategy?: string; entryURLs?: string[]; completionCriteria?: string
+    }
+    output?: { datasetId?: string; jsonSchema?: Schema; fields?: { name: string; type: string; description: string }[] }
+  }
 }
 export interface WorkerEvent {
   seq: number; at: string; type: string; turn?: number; tool?: string; ok?: boolean

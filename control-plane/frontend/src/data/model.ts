@@ -11,7 +11,7 @@ export const stamp: Field = { name: '__submittedAt', type: 'time', description: 
 export const title = (f: Field) => f.name === stamp.name ? stamp.description : f.label || f.name
 export const numberField = (f: Field) => ['integer', 'number'].includes(f.type)
 export const choiceName = (v: Choice) => v.name || (v.createdAt ? `${dateTime(v.createdAt)} · ${shortId(v.id)}` : shortId(v.id))
-export function defaults(ds: Dataset): Column[] {
+export function defaults(ds: Pick<Dataset, 'jsonSchema'>): Column[] {
   const fields = keys(ds.jsonSchema).map(name => {
     const schema = ds.jsonSchema.properties![name]!
     return { name, label: schema.title, description: schema.description ?? '', type: schema.type, schema }
