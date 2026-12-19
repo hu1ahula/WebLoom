@@ -29,23 +29,12 @@ async function submit() {
 
 <template>
   <main class="login">
-    <div class="woven" aria-hidden="true">
-      <svg viewBox="0 0 900 900" preserveAspectRatio="xMidYMid slice" fill="none">
-        <defs>
-          <linearGradient id="thread" x1="0" y1="0" x2="1" y2="0">
-            <stop stop-color="#ffa063"/><stop offset=".42" stop-color="#f75b20"/>
-            <stop offset=".74" stop-color="#ff7743"/><stop offset="1" stop-color="#ffb16f"/>
-          </linearGradient>
-        </defs>
-        <g class="warp" stroke="currentColor" stroke-width="1" opacity=".38">
-          <path v-for="i in 64" :key="i" :d="`M-100 ${70+i*5} C260 ${-40+i*12} 390 ${1100-i*9} 1000 ${530+i*7}`" />
-        </g>
-        <g class="weft" stroke="url(#thread)" stroke-width="1.35" opacity=".83">
-          <path v-for="i in 84" :key="i" :d="`M-100 ${680+i*3.7} C270 ${880-i*13} 350 ${-130+i*11} 1000 ${180+i*4.2}`" />
-        </g>
-        <g class="twist" stroke="url(#thread)" opacity=".55">
-          <path v-for="i in 40" :key="i" :d="`M${-60+i*5} 1040 C${490-i*9} 630 ${80+i*19} 500 ${720+i*8} -120`" />
-        </g>
+    <div class="glow" aria-hidden="true">
+      <div class="halo" />
+      <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" fill="none" stroke="currentColor">
+        <path d="M-200 785 C180 910 355 594 645 651 S1000 570 1200 325" />
+        <path d="M-200 858 C190 932 372 547 675 630 S1010 527 1200 260" />
+        <path d="M-200 680 C150 925 360 678 620 688 S950 618 1200 392" />
       </svg>
     </div>
     <div class="login-panel">
@@ -68,13 +57,13 @@ async function submit() {
                 :aria-label="visible ? '隐藏密码' : '显示密码'" @click="visible = !visible"><component :is="visible ? EyeOff : Eye" /></Button>
             </div>
           </div>
-          <p v-if="auth.error" role="alert" class="text-sm text-red-500">{{ auth.error }}</p>
+          <p v-if="auth.error" role="alert" class="text-sm text-red-900 dark:text-red-100">{{ auth.error }}</p>
           <Button type="submit" variant="secondary" class="mt-2 rounded-xl" :disabled="auth.busy">
             <LoaderCircle v-if="auth.busy" class="animate-spin" />{{ auth.busy ? '登录中…' : '登录' }}
           </Button>
         </form>
         <template v-else>
-          <p role="alert" class="mb-5 text-sm text-muted-foreground">{{ auth.error }}</p>
+          <p role="alert" class="mb-5 text-sm">{{ auth.error }}</p>
           <Button variant="secondary" class="w-full rounded-xl" @click="auth.check">重新连接</Button>
         </template>
       </section>
@@ -84,20 +73,91 @@ async function submit() {
 
 <style scoped>
 .login { display: grid; grid-template-columns: 3fr 2fr; min-height: 100dvh; background: var(--card); }
-.woven { position: relative; overflow: hidden; color: #a49a90; background: radial-gradient(ellipse at 40% 50%, var(--tint), var(--background) 72%); }
-.woven svg { position: absolute; width: 100%; height: 100%; }
-.login-panel { position: relative; display: grid; place-items: center; padding: 80px clamp(24px, 5vw, 64px); }
-.login-panel input { background: var(--accent); border: 1px solid var(--border); width: 100%; min-width: 0; height: 46px; border-radius: 12px; padding-inline: 14px; }
+.glow {
+  --sky: #fffaf3; --haze: #d9ccfb; --peach: #ffc696;
+  --light: #fff1cf; --amber: #ff8536; --coral: #ff7566;
+  grid-area: 1 / 1 / 2 / -1; position: relative; overflow: hidden; color: #fffdf3;
+  background:
+    radial-gradient(ellipse 75% 68% at -8% 85%, var(--haze), transparent),
+    radial-gradient(ellipse 95% 80% at 105% 68%, var(--peach), transparent), var(--sky);
+}
+.dark .glow {
+  --sky: #19171b; --haze: #524271; --peach: #793c32;
+  --light: #ffa861; --amber: #ee5b18; --coral: #ad3746; color: #ffcfab;
+}
+.glow::before, .halo {
+  position: absolute; inset: -20%; transform: rotate(-18deg); filter: blur(4vmin);
+}
+.glow::before {
+  content: '';
+  background:
+    radial-gradient(ellipse 41% 24% at 77% 77%, var(--amber) 12%, transparent),
+    radial-gradient(ellipse 52% 32% at 53% 88%, var(--coral) 12%, transparent),
+    radial-gradient(ellipse 50% 21% at 40% 59%, var(--peach), transparent);
+}
+.halo { background: radial-gradient(ellipse 37% 13% at 66% 67%, var(--light), transparent); }
+.glow svg {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  mask-image: linear-gradient(90deg, #0003 34%, #000 50%, #0003 66%);
+  mask-size: 300% 100%; mask-position: 50% 0;
+}
+.glow path { vector-effect: non-scaling-stroke; transform-origin: center; opacity: .76; }
+.glow path:nth-child(2) { opacity: .45; }
+.glow path:nth-child(3) { opacity: .55; }
+.glow::after {
+  content: ''; position: absolute; inset: 0; opacity: .15;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.login-panel {
+  --glass: #ffffff69; --edge: #ffffff9c;
+  grid-area: 1 / -2 / 2 / -1; position: relative; display: grid; place-items: center;
+  padding: 80px clamp(24px, 5vw, 64px);
+}
+.dark .login-panel { --glass: #19171c91; --edge: #ffffff24; }
+@media (width >= 900px) {
+  .login-panel {
+    background: var(--glass); backdrop-filter: blur(32px) saturate(115%);
+    border-left: 1px solid var(--edge); box-shadow: -10px 0 40px #391c1008;
+  }
+}
+.login-panel input {
+  background: color-mix(in srgb, var(--card) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+  width: 100%; min-width: 0; height: 46px; border-radius: 12px; padding-inline: 14px;
+}
 .login-panel input:focus { outline: 2px solid color-mix(in srgb, var(--primary) 23%, transparent); outline-offset: 1px; border-color: var(--primary); }
 #password { padding-right: 46px; }
 @media (width < 1280px) { .login { grid-template-columns: 1fr 1fr; } }
-@media (width < 900px) { .login { grid-template-columns: minmax(0, 1fr); } .woven { display: none; } }
+@media (width < 900px) {
+  .login { grid-template-columns: minmax(0, 1fr); }
+  .login-panel { padding-inline: 16px; }
+  .login-panel section {
+    max-width: 404px; padding: 32px clamp(20px, 6vw, 32px);
+    background: var(--glass); backdrop-filter: blur(24px) saturate(115%);
+    border: 1px solid var(--edge); border-radius: 24px; box-shadow: 0 12px 40px #391c1010;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .login-panel section { animation: arrive 320ms ease-out; }
-  .woven g { transform-origin: center; animation: drift 19s ease-in-out infinite alternate; }
-  .woven .weft { animation-duration: 15s; animation-direction: alternate-reverse; }
-  .woven .twist { animation-duration: 23s; animation-delay: -10s; }
+  .glow::before { animation: drift 19s ease-in-out -3s infinite; }
+  .halo { animation: shimmer 13s ease-in-out -2s infinite; }
+  .glow svg { animation: sweep 8s linear -4s infinite; }
+  .glow path { animation: ripple 7s ease-in-out -3s infinite alternate; }
+  .glow path:nth-child(2) { animation-duration: 9s; animation-delay: -7s; }
+  .glow path:nth-child(3) { animation-duration: 6s; animation-delay: -10s; }
 }
 @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
-@keyframes drift { from { transform: translateY(-2%) rotate(-3deg); } to { transform: translateY(2%) rotate(3deg); } }
+@keyframes drift {
+  32% { transform: translate(-9%, -6%) rotate(-10deg) scale(1.09); }
+  68% { transform: translate(-4%, 3%) rotate(-25deg) scale(1.12); }
+}
+@keyframes shimmer {
+  36% { transform: translate(-15%, 4%) rotate(-28deg) scale(1.1); }
+  72% { transform: translate(-3%, -8%) rotate(-8deg); opacity: .62; }
+}
+@keyframes sweep { from { mask-position: 100% 0; } to { mask-position: 0 0; } }
+@keyframes ripple {
+  from { transform: translate(-6%, 3%) skewY(-5deg); }
+  to { transform: translate(7%, -4%) skewY(5deg); }
+}
 </style>
