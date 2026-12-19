@@ -11,7 +11,7 @@ import StatusBadge from '@/runs/StatusBadge.vue'
 import Pager from '@/runs/Pager.vue'
 import '@/runs/runs.css'
 
-const { taskId, clearTask, filters, search, filtered, reset, rows, total, size, page, loading, error, auto, updated, refresh, now, rangeValid } = useRunList()
+const { linked, finished, taskId, clearTask, filters, search, filtered, reset, rows, total, size, page, loading, error, auto, updated, refresh, now, rangeValid } = useRunList()
 const selected = ref('')
 function changed(newId?: string) {
   if (newId) selected.value = newId
@@ -44,7 +44,8 @@ function created(value: string) {
         <label class="run-select"><select v-model="filters.triggerType" aria-label="触发方式" :class="{ chosen: filters.triggerType }">
           <option value="">触发方式</option><option v-for="(name, key) in triggers" :key="key" :value="key">{{ name }}</option>
         </select><ChevronDown /></label>
-        <label class="run-select"><select v-model="filters.range" aria-label="创建时间范围" :class="{ chosen: filters.range }">
+        <label class="run-select"><select v-model="filters.range" :aria-label="finished ? '结束时间范围' : '创建时间范围'" :class="{ chosen: filters.range }">
+          <option v-if="filters.range==='overview'" value="overview">概览时段</option>
           <option value="">全部时间</option><option value="1">今天</option><option value="7">最近 7 天</option><option value="30">最近 30 天</option><option value="custom">自定义</option>
         </select><ChevronDown /></label>
         <button v-if="filtered" type="button" class="run-reset" @click="reset">重置</button>
@@ -56,6 +57,9 @@ function created(value: string) {
         <Button type="button" size="icon-sm" variant="ghost" :disabled="loading" aria-label="刷新列表" :title="updated ? `刷新列表 · 上次更新 ${updated}` : '刷新列表'" @click="refresh">
           <RefreshCw class="size-[15px]" :class="{ 'animate-spin': loading }" />
         </Button>
+      </div>
+      <div v-if="filters.range==='overview' && linked" class="run-dates flex-wrap break-all">
+        {{ finished ? '结束时间' : '创建时间' }}：{{ linked.from }} 至 {{ linked.to }}（不含）
       </div>
       <div v-if="filters.range === 'custom'" class="run-dates">
         <input v-model="filters.start" type="date" class="run-input" aria-label="开始日期" :max="filters.end" />至
@@ -70,7 +74,7 @@ function created(value: string) {
           <th class="task-cell">任务名称</th><th class="status-cell">状态</th><th class="model-cell">模型</th>
           <th class="number records-cell" title="Worker 确认提交的记录数">已提交</th>
           <th class="number tokens-cell">Token<span class="compact-label"> / 费用</span></th><th class="number cost-cell" title="估算费用">费用</th>
-          <th class="number duration-cell">耗时</th><th class="number date-cell">创建时间</th>
+          <th class="number duration-cell">耗时</th><th class="number date-cell">{{ finished ? '结束时间' : '创建时间' }}</th>
           <th class="action-cell"><span class="sr-only">操作</span></th>
         </tr></thead>
         <tbody>
@@ -85,7 +89,7 @@ function created(value: string) {
             <td class="number tokens-cell" data-label="Token">{{ count(tokens(row)) }}<small class="compact-cost">{{ cost(row) }}</small></td>
             <td class="number cost-cell" data-label="费用">{{ cost(row) }}</td>
             <td class="number duration-cell" data-label="耗时">{{ duration(row, now) }}</td>
-            <td class="number date-cell"><time :datetime="row.createdAt" :title="dateTime(row.createdAt)">{{ created(row.createdAt) }}</time></td>
+            <td class="number date-cell"><time v-if="finished && row.finishedAt" :datetime="row.finishedAt" :title="dateTime(row.finishedAt)">{{ created(row.finishedAt) }}</time><time v-else :datetime="row.createdAt" :title="dateTime(row.createdAt)">{{ created(row.createdAt) }}</time></td>
             <td class="action-cell" @click.stop>
               <RunActions :run="row" compact @view="selected = row.id" @changed="changed" />
             </td>

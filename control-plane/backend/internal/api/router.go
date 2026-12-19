@@ -71,6 +71,7 @@ func WithEvents(cfg platform.Config, q *store.Queries, events *run.Events, check
 		c.JSON(200, gin.H{"status": "ok"})
 	})
 	g := router.Group("/api")
+	s.overview(g)
 	s.datasets(g)
 	s.data(g)
 	s.tasks(g)

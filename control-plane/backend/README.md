@@ -51,6 +51,8 @@ go run ./cmd/server           # 启动 HTTP 服务和队列调度器
 
 | 接口 | 用途 |
 | --- | --- |
+| `GET /api/overview/live` | 平台时间、当前执行状态数、今日完成/失败/超时数、定时开关及下一次触发时间最早的五个任务 |
+| `GET /api/overview/stats` | 所选时段汇总、入库与 Token 趋势、模型用量 |
 | `POST /api/datasets`、`PUT /api/datasets/:id` | 创建、原地完整更新。已被任务（含软删除）或执行引用时只允许修改数据集名称、描述及字段显示名 `title`；改变字段结构、描述或顺序返回 409 |
 | `GET /api/datasets`、`GET /api/datasets/:id` | 数据集列表、详情，附带 `locked`、`taskCount` 和 `totalCount`。列表支持 `q` 搜索名称。复制时仅取名称、描述和字段重新 POST 创建 |
 | `GET /api/datasets/:id/tasks` | 分页列出当前关联的未删除任务，返回 ID、名称、启用状态、创建时间和 `totalCount` |
@@ -75,11 +77,17 @@ go run ./cmd/server           # 启动 HTTP 服务和队列调度器
 | `GET /api/runs/:id/session` | 执行结束后分页读取用户指令、助手回复、工具调用和返回文本；不提供原始会话文件、隐藏推理、系统消息及供应商元数据 |
 | `GET /api/runs/:id/artifacts`、`GET /api/runs/:id/artifacts/:file` | 可下载文件列表及附件下载。执行中仅开放事件文件；结束后包括任务、结果、记录和文本附件 |
 
+[概览接口](./internal/api/overview.go)均返回 `asOf` 和调度时区 `timezone`（未配置时为 UTC）。实时接口的 `today` 是今日零点，`counts` 区分 `running`、`starting`、`cancelling`、`queued` 和今日结束的 `completed`、`failed`、`timeout`。`cronEnabled` 关闭时 `upcoming` 为空数组；开启时按 `task.Next()`、任务 ID 升序取前五项，每个任务只出现一次。
+
+- 统计接口 `range=today|yesterday|7d|30d|custom`，默认 `7d`。自定义另传 `start=YYYY-MM-DD&end=YYYY-MM-DD`，含首尾且最多 90 天，不允许未来日期。非法范围返回 400。含今天时截止 `asOf`。`from/to` 表示带时区的左闭右开区间。
+- [单条聚合查询](./queries/overview.sql)分别计算执行和记录，返回所选时段的 `current`、按 `grain`（`hour` 或 `day`）补齐的 `series` 和按 Token 降序排列的 `models`。`current` 中的完成、失败、超时次数用于计算成功率。执行按 `finished_at` 归属，四类终态都计入用量。`tokens` 取 `result.usage.totalTokens` 或旧 `result.tokens`；`cost` 取美元 `result.cost.total`。两者均含 `total`、`known`、`missing`。仅 `current` 包含费用，`series` 只返回 `at`、`records`、`tokens`，`models` 只返回 `name` 和 `tokens`。没有执行时合计为零，有执行但全部未知时为 `null`。
+- `records` 按 `submitted_at` 统计已入库原始行，包含重复、未结束或未成功执行的记录。直接按时间分组，不关联数据集或读取记录正文、执行归档。详见[概览交互](../frontend/pages.md#7-概览仪表盘)。
+
 任务列表支持 `q`（任务名称字面子串，忽略大小写）、`datasetId`、`scheduleType` 组合筛选。`manual` 为无 Cron，`scheduled` 为已启用的定时计划，`paused` 为已暂停的计划。全局调度关闭时分类不变，`nextRunAt` 为空。列表按创建时间和 ID 倒序，每项增加 `datasetName`、`totalCount` 和最近创建的 `latestRun`（`id`、`status`、`createdAt`、`finishedAt`，从未执行为 `null`）。空页返回 `[]`。
 
 执行和重跑接口均创建 `manual` 执行，包括工作台以外的 HTTP 调用；Cron 创建 `scheduled` 执行。`api` 是数据库允许的筛选值，当前没有单独将执行标为 `api` 的入口。
 
-执行列表和单任务历史支持组合筛选：`q` 按快照任务名称或 Run ID 做不区分大小写的子串匹配（最多 200 字），`status`、`triggerType`（`manual` / `scheduled` / `api`）、`from` 和 `to`（创建时间，带时区 RFC3339，含起点、不含终点）。默认按创建时间倒序。保持数组响应，每行附带 `taskName`、筛选后总数 `totalCount`，活动执行有内存事件时附带 `progress`。空页为 `[]`。
+执行列表和单任务历史支持组合筛选：`q` 按快照任务名称或 Run ID 做不区分大小写的子串匹配（最多 200 字），`status`、`triggerType`（`manual` / `scheduled` / `api`）、`from` 和 `to`（带时区 RFC3339，含起点、不含终点）。`timeField` 默认为 `createdAt`，传 `finishedAt` 时按结束时间筛选，排序仍默认按创建时间倒序。保持数组响应，每行附带 `taskName`、筛选后总数 `totalCount`，活动执行有内存事件时附带 `progress`。空页为 `[]`。
 
 `GET /api/runs/:id/records?limit=20&offset=0` 需要已应用 002 和 `dataset_records` 的 SELECT 权限。返回 `{total,items:[{data,submittedAt}]}`，按提交时间、JSONB 内容升序，保留重复行；同批内没有原始序号。`total` 为数据库行数，与 Worker 已确认提交数独立。持续写入时计数和页面内容可能短暂不同。`local` 模式的记录使用产物下载接口。
 

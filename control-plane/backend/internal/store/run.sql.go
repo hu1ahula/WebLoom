@@ -290,6 +290,8 @@ WITH matches AS (
       AND ($7::timestamptz IS NULL OR created_at < $7::timestamptz)
       AND ($8::text='' OR strpos(id::text, lower($8::text))>0
            OR strpos(lower(task_snapshot #>> '{instruction,name}'), lower($8::text))>0)
+      AND ($9::timestamptz IS NULL OR finished_at >= $9)
+      AND ($10::timestamptz IS NULL OR finished_at < $10)
     ORDER BY position LIMIT $1 OFFSET $2
 )
 SELECT r.id,r.task_id,r.trigger_type,r.status,r.priority,r.container_id,r.result,r.created_at,r.started_at,r.finished_at,
@@ -299,14 +301,16 @@ ORDER BY m.position
 `
 
 type ListRunsParams struct {
-	Limit        int32       `json:"limit"`
-	Offset       int32       `json:"offset"`
-	FilterStatus string      `json:"filterStatus"`
-	FilterTask   pgtype.UUID `json:"filterTask"`
-	Trigger      string      `json:"trigger"`
-	Since        *time.Time  `json:"since"`
-	Until        *time.Time  `json:"until"`
-	Search       string      `json:"search"`
+	Limit         int32       `json:"limit"`
+	Offset        int32       `json:"offset"`
+	FilterStatus  string      `json:"filterStatus"`
+	FilterTask    pgtype.UUID `json:"filterTask"`
+	Trigger       string      `json:"trigger"`
+	Since         *time.Time  `json:"since"`
+	Until         *time.Time  `json:"until"`
+	Search        string      `json:"search"`
+	FinishedSince *time.Time  `json:"finishedSince"`
+	FinishedUntil *time.Time  `json:"finishedUntil"`
 }
 
 type ListRunsRow struct {
@@ -335,6 +339,8 @@ func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]ListRunsR
 		arg.Since,
 		arg.Until,
 		arg.Search,
+		arg.FinishedSince,
+		arg.FinishedUntil,
 	)
 	if err != nil {
 		return nil, err

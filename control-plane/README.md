@@ -1,6 +1,6 @@
 # Control Plane
 
-Control Plane 由独立启动的 [Vue 工作台](./frontend/README.md)和常驻的 [Go 后端](./backend/README.md)组成。工作台通过 REST 和 SSE 管理数据集与采集任务、监控执行、查询和导出入库记录。概览页提供模块入口和最近访问，业务统计尚未实现。
+Control Plane 由独立启动的 [Vue 工作台](./frontend/README.md)和常驻的 [Go 后端](./backend/README.md)组成。工作台通过 REST 和 SSE 管理数据集与采集任务、监控执行、查询和导出入库记录。[概览仪表盘](./frontend/pages.md#7-概览仪表盘)汇总队列、采集产出、执行成功率、模型用量与估算费用，可从实时指标进入执行记录，从定时计划打开任务详情。
 
 [运行指南](../docs/operations.md) · [页面与交互](./frontend/pages.md) · [项目结构](./project-structure.md) · [数据定义](./data-model.md) · [开发与验收进度](./progress.md)
 

@@ -23,7 +23,10 @@ import '@/tasks/tasks.css'
 
 const router = useRouter(), route = useRoute()
 const detail = ref(''), dataset = ref(''), run = ref('')
-if (typeof route.query.runId === 'string' && /^[a-f\d-]{36}$/i.test(route.query.runId)) {
+if (typeof route.query.taskId === 'string' && /^[a-f\d-]{36}$/i.test(route.query.taskId)) {
+  detail.value = route.query.taskId
+  void router.replace('/tasks')
+} else if (typeof route.query.runId === 'string' && /^[a-f\d-]{36}$/i.test(route.query.runId)) {
   run.value = route.query.runId
   void router.replace('/tasks')
 }

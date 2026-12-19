@@ -58,6 +58,14 @@ export function duration(r: Run, now: number) {
   return `${h ? pad(h) + ':' : ''}${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`
 }
 
+// Keep dashboard instants (including offsets and microseconds) intact on drill-down.
+export function linkedRange(query: { from?: unknown; to?: unknown }) {
+  const { from, to } = query
+  if (typeof from !== 'string' || typeof to !== 'string') return
+  const timestamp = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/
+  if (timestamp.test(from) && timestamp.test(to) && Date.parse(from) < Date.parse(to)) return {from,to}
+}
+
 // Build local-calendar boundaries, including the end date, even across DST changes.
 export function rangeParams(range: string, start: string, end: string) {
   if (!range) return {}

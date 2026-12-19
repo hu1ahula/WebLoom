@@ -37,7 +37,7 @@ npm.cmd run dev
 
 - [应用入口与路由](./src/main.ts) · [导航定义](./src/navigation.ts) · [工作台布局](./src/App.vue)
 - [界面偏好](./src/stores/workspace.ts) · [主题与布局样式](./src/style.css) · [shadcn-vue 配置](./components.json)
-- [概览](./src/views/OverviewPage.vue) · [视觉参考](./example/image.png)
+- [概览仪表盘](./src/views/OverviewPage.vue) · [分区刷新](./src/overview/useOverview.ts) · [采集统计与模型用量](./src/overview/Statistics.vue) · [按需加载的 ECharts 图表](./src/overview/Chart.vue) · [视觉参考](./example/image.png)
 - [任务列表](./src/views/TasksPage.vue) · [编辑器](./src/views/TaskEditor.vue) · [任务组件与逻辑](./src/tasks/) · [浏览器测试](./test/tasks.spec.ts)
 - [执行列表](./src/views/RunsPage.vue) · [右侧抽屉](./src/runs/RunDrawer.vue) · [API 请求](./src/lib/api.ts) · [浏览器测试](./test/runs.spec.ts)
 - [数据查看](./src/views/DataPage.vue) · [数据组件与状态](./src/data/) · [浏览器测试](./test/data.spec.ts)

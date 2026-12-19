@@ -36,6 +36,15 @@ func (s server) runs(g *gin.RouterGroup) {
 			respond(c, 0, nil, store.Invalid("无效的执行状态"))
 			return
 		}
+		switch c.Query("timeField") {
+		case "", "createdAt":
+		case "finishedAt":
+			p.FinishedSince, p.FinishedUntil = p.Since, p.Until
+			p.Since, p.Until = nil, nil
+		default:
+			respond(c, 0, nil, store.Invalid("无效的时间字段"))
+			return
+		}
 		if c.Param("id") != "" {
 			key, ok := id(c)
 			if !ok {

@@ -2,7 +2,6 @@ import { createApp, watchEffect } from 'vue'
 import { createPinia } from 'pinia'
 import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
-import OverviewPage from './views/OverviewPage.vue'
 import { pages, type Page } from './navigation'
 import { persistWorkspace, useWorkspace } from './stores/workspace'
 import './style.css'
@@ -11,6 +10,7 @@ declare module 'vue-router' {
   interface RouteMeta { page: Page }
 }
 
+const OverviewPage = () => import('./views/OverviewPage.vue')
 const TasksPage = () => import('./views/TasksPage.vue')
 const TaskEditor = () => import('./views/TaskEditor.vue')
 const DatasetsPage = () => import('./views/DatasetsPage.vue')
@@ -43,7 +43,6 @@ const router = createRouter({
 router.afterEach((to, _from, failure) => {
   if (failure) return
   document.title = `${to.meta.page.title} · Crawler`
-  workspace.visit(to.meta.page)
 })
 app.use(router)
 router.isReady().then(() => app.mount('#app'))

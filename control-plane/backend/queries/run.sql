@@ -78,6 +78,8 @@ WITH matches AS (
       AND (sqlc.narg(until)::timestamptz IS NULL OR created_at < sqlc.narg(until)::timestamptz)
       AND (sqlc.arg(search)::text='' OR strpos(id::text, lower(sqlc.arg(search)::text))>0
            OR strpos(lower(task_snapshot #>> '{instruction,name}'), lower(sqlc.arg(search)::text))>0)
+      AND (sqlc.narg(finished_since)::timestamptz IS NULL OR finished_at >= sqlc.narg(finished_since))
+      AND (sqlc.narg(finished_until)::timestamptz IS NULL OR finished_at < sqlc.narg(finished_until))
     ORDER BY position LIMIT $1 OFFSET $2
 )
 SELECT r.id,r.task_id,r.trigger_type,r.status,r.priority,r.container_id,r.result,r.created_at,r.started_at,r.finished_at,

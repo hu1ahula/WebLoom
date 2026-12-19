@@ -28,11 +28,11 @@ control-plane/
 
 ## 前端代码入口
 
-[main.ts](./frontend/src/main.ts) 注册路由和 Pinia，[navigation.ts](./frontend/src/navigation.ts) 定义一级导航。[App.vue](./frontend/src/App.vue) 维护布局、抽屉导航和快捷键，[workspace.ts](./frontend/src/stores/workspace.ts) 保存工作台偏好。通用组件位于 [components/](./frontend/src/components/)，API 请求经 [lib/api.ts](./frontend/src/lib/api.ts) 发送，开发代理见 [vite.config.ts](./frontend/vite.config.ts)。
+[main.ts](./frontend/src/main.ts) 注册路由和 Pinia，[navigation.ts](./frontend/src/navigation.ts) 定义一级导航。[App.vue](./frontend/src/App.vue) 维护布局、抽屉导航和主题切换，[workspace.ts](./frontend/src/stores/workspace.ts) 保存工作台偏好。通用组件位于 [components/](./frontend/src/components/)，API 请求经 [lib/api.ts](./frontend/src/lib/api.ts) 发送，开发代理见 [vite.config.ts](./frontend/vite.config.ts)。
 
 | 功能 | 视图 | 主要逻辑与组件 |
 | --- | --- | --- |
-| 概览 | [OverviewPage.vue](./frontend/src/views/OverviewPage.vue) | 模块入口、本机最近访问 |
+| 概览 | [OverviewPage.vue](./frontend/src/views/OverviewPage.vue) | [刷新与图表](./frontend/src/overview/)调用[概览 API](./backend/internal/api/overview.go)，读取[聚合结果](./backend/queries/overview.sql)及下一次定时计划 |
 | 采集任务 | [TasksPage.vue](./frontend/src/views/TasksPage.vue)、[TaskEditor.vue](./frontend/src/views/TaskEditor.vue) | [tasks/](./frontend/src/tasks/)：任务详情、编辑状态、获取说明继承、定时与确认操作 |
 | 执行记录 | [RunsPage.vue](./frontend/src/views/RunsPage.vue) | [runs/](./frontend/src/runs/)：列表轮询、详情抽屉、SSE 续读、执行控制和产物 |
 | 数据查看 | [DataPage.vue](./frontend/src/views/DataPage.vue) | [data/](./frontend/src/data/)：数据集选择、筛选、列偏好、嵌套展示和导出 |

@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { Keyboard, PanelLeftClose, PanelLeftOpen, X } from '@lucide/vue'
+import { computed } from 'vue'
+import { PanelLeftClose, PanelLeftOpen, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { sections } from '@/navigation'
 
-defineProps<{ collapsed?: boolean; mobile?: boolean }>()
-defineEmits<{ toggle: []; navigate: []; help: [] }>()
+const props = defineProps<{ collapsed?: boolean; mobile?: boolean }>()
+defineEmits<{ toggle: []; navigate: [] }>()
+const toggleLabel = computed(() => props.mobile ? '关闭导航' : props.collapsed ? '展开侧栏' : '收起侧栏')
 </script>
 
 <template>
@@ -15,8 +17,7 @@ defineEmits<{ toggle: []; navigate: []; help: [] }>()
         <strong class="text-[19px] font-semibold tracking-[-.035em]">Crawler</strong>
       </RouterLink>
       <Button variant="ghost" size="icon-sm" class="rounded-lg text-muted-foreground"
-        :aria-label="mobile ? '关闭导航' : collapsed ? '展开侧栏' : '收起侧栏'"
-        :title="mobile ? '关闭导航' : collapsed ? '展开侧栏 [' : '收起侧栏 ['" @click="$emit('toggle')">
+        :aria-label="toggleLabel" :title="toggleLabel" @click="$emit('toggle')">
         <X v-if="mobile" /><PanelLeftOpen v-else-if="collapsed" /><PanelLeftClose v-else />
       </Button>
     </div>
@@ -30,11 +31,5 @@ defineEmits<{ toggle: []; navigate: []; help: [] }>()
         </RouterLink>
       </div>
     </nav>
-    <div v-if="!mobile" class="mt-5 border-t pt-3">
-      <button class="nav-item w-full" aria-label="键盘快捷键" title="键盘快捷键 (?)" @click="$emit('help')">
-        <Keyboard />
-        <template v-if="!collapsed">键盘快捷键<kbd class="key ml-auto">?</kbd></template>
-      </button>
-    </div>
   </aside>
 </template>

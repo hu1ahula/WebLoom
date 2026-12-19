@@ -1,14 +1,24 @@
 import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, message } from '@/lib/api'
-import { rangeParams, type RunRow } from './model'
+import { linkedRange, rangeParams, statuses, type RunRow } from './model'
 
 const defaults = { query: '', status: '', triggerType: '', range: '', start: '', end: '' }
 export function useRunList() {
   const route = useRoute(), router = useRouter()
   const taskId = computed(() => typeof route.query.taskId === 'string' ? route.query.taskId : '')
   function clearTask() { void router.replace({ path: '/runs', query: { ...route.query, taskId: undefined } }) }
-  const filters = reactive({ ...defaults })
+  const linked = linkedRange(route.query)
+  const status = typeof route.query.status === 'string' && Object.hasOwn(statuses,route.query.status) ? route.query.status : ''
+  const filters = reactive({ ...defaults, status, range:linked ? 'overview' : '' })
+  const finished = computed(() => filters.range === 'overview' && route.query.timeField === 'finishedAt')
+  const range = computed(() => filters.range === 'overview' ? linked : rangeParams(filters.range,filters.start,filters.end))
+  watch([() => filters.range, () => filters.status], () => {
+    if (!linked && !status) return
+    const query = { ...route.query, status: filters.status || undefined }
+    if (filters.range !== 'overview') Object.assign(query,{from:undefined,to:undefined,timeField:undefined})
+    void router.replace({ path:route.path, query })
+  })
   const page = ref(1)
   const size = ref(20)
   const rows = shallowRef<RunRow[]>([])
@@ -21,7 +31,7 @@ export function useRunList() {
   const search = ref('')
   let timer: number
   let current: AbortController | undefined
-  const rangeValid = computed(() => !!rangeParams(filters.range, filters.start, filters.end))
+  const rangeValid = computed(() => !!range.value)
   const filtered = computed(() => !!(taskId.value || search.value || filters.status || filters.triggerType || filters.range))
 
   watch(search, (value, _, cleanup) => {
@@ -47,12 +57,12 @@ export function useRunList() {
   }
   async function refresh() {
     stop()
-    const range = rangeParams(filters.range, filters.start, filters.end)
-    if (!range) return
+    if (!range.value) return
     const { signal } = current = new AbortController()
     loading.value = true
     const params = new URLSearchParams({ limit: String(size.value), offset: String((page.value - 1) * size.value) })
-    for (const [key, value] of Object.entries({ ...range, q: filters.query, status: filters.status, triggerType: filters.triggerType })) {
+    if (finished.value) params.set('timeField','finishedAt')
+    for (const [key, value] of Object.entries({ ...range.value, q: filters.query, status: filters.status, triggerType: filters.triggerType })) {
       if (value) params.set(key, value)
     }
     try {
@@ -98,5 +108,5 @@ export function useRunList() {
     clearInterval(clock)
     document.removeEventListener('visibilitychange', visibility)
   })
-  return { taskId, clearTask, filters, search, filtered, reset, rows, total, size, page, loading, error, auto, updated, refresh, now, rangeValid }
+  return { linked, finished, taskId, clearTask, filters, search, filtered, reset, rows, total, size, page, loading, error, auto, updated, refresh, now, rangeValid }
 }
