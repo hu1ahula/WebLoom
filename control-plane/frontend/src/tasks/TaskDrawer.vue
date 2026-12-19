@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
-import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import { DialogTitle } from 'reka-ui'
 import { LoaderCircle, Pencil, Play, X } from '@lucide/vue'
+import DetailDrawer from '@/components/DetailDrawer.vue'
 import { Button } from '@/components/ui/button'
 import { api, message } from '@/lib/api'
 import type { Dataset } from '@/datasets/model'
@@ -27,11 +28,12 @@ const size = 10, error = ref(''), loading = ref(true)
 const body = ref<HTMLElement>()
 let scroll = 0
 watch([page,tab], () => { scroll = 0; body.value?.scrollTo(0,0) })
-watch([tab,page,retry,() => props.suspended], async (_, __, cleanup) => {
+watch([tab,page,retry,() => props.suspended], async (_, [, , , wasSuspended], cleanup) => {
   if (props.suspended) { scroll = body.value?.scrollTop ?? 0; return }
   const ctrl = new AbortController(), signal = ctrl.signal
   cleanup(() => ctrl.abort())
-  loading.value = true
+  // Keep the current page visible while refreshing after a run closes.
+  loading.value = !wasSuspended || (tab.value === 'history' ? !history.value.length : !ds.value)
   error.value = ''
   try {
     if (!task.value) task.value = await getTask(props.id, signal)
@@ -54,12 +56,10 @@ watch([tab,page,retry,() => props.suspended], async (_, __, cleanup) => {
 }, { immediate: true })
 </script>
 <template>
-  <DialogRoot :open="!suspended" @update:open="!$event && emit('close')"><DialogPortal>
-    <DialogOverlay class="overlay run-shade" />
-    <DialogContent class="run-drawer task-drawer" :aria-describedby="undefined">
+  <DetailDrawer v-slot="{ close }" class="task-drawer" :suspended="suspended" @close="emit('close')">
       <header class="flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-7 sm:pt-7">
         <div class="min-w-0"><DialogTitle class="truncate text-lg font-semibold sm:text-xl">{{ task?.name ?? '任务详情' }}</DialogTitle><RunId full label="任务 ID" :id="id" class="mt-2" /></div>
-        <Button variant="ghost" size="icon-sm" aria-label="关闭任务详情" @click="emit('close')"><X /></Button>
+        <Button variant="ghost" size="icon-sm" aria-label="关闭任务详情" @click="close"><X /></Button>
       </header>
       <nav class="run-tabs" aria-label="任务详情内容">
         <button :aria-pressed="tab === 'config'" @click="tab = 'config'">任务配置</button>
@@ -111,6 +111,5 @@ watch([tab,page,retry,() => props.suspended], async (_, __, cleanup) => {
         <Button size="sm" variant="outline" @click="$router.push(`/tasks/${id}/edit`)"><Pencil />编辑任务</Button>
         <Button size="sm" variant="secondary" @click="emit('execute',task)"><Play />立即执行</Button>
       </footer>
-    </DialogContent>
-  </DialogPortal></DialogRoot>
+  </DetailDrawer>
 </template>

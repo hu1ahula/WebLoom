@@ -119,10 +119,11 @@ export function useRunDetail(id: string, changed: () => void) {
     }
   }
 
-  onUnmounted(() => {
+  function stop() {
     lifetime.abort()
     stopStream()
-  })
+  }
+  onUnmounted(stop)
   void refresh()
-  return { run, events, error, connection, sink, refresh }
+  return { run, events, error, connection, sink, refresh, stop }
 }

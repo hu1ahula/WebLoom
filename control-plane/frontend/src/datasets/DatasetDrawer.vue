@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import { DialogTitle } from 'reka-ui'
 import { Copy, LoaderCircle, Pencil, TableProperties, X } from '@lucide/vue'
+import DetailDrawer from '@/components/DetailDrawer.vue'
 import { Button } from '@/components/ui/button'
 import { api, message } from '@/lib/api'
 import { dateTime } from '@/runs/model'
@@ -38,14 +39,12 @@ watch([tab,page,retry], async (_, __, cleanup) => {
 }, { immediate: true })
 </script>
 <template>
-  <DialogRoot :open="true" @update:open="emit('close')"><DialogPortal>
-    <DialogOverlay class="overlay run-shade" />
-    <DialogContent class="run-drawer ds-drawer" :aria-describedby="undefined">
+  <DetailDrawer v-slot="{ close }" class="ds-drawer" @close="emit('close')">
       <header class="flex items-start justify-between gap-3 px-5 pt-5 sm:px-7 sm:pt-7">
         <div class="min-w-0"><DialogTitle class="text-lg font-semibold break-all sm:text-xl">{{ ds?.name ?? '数据集详情' }}</DialogTitle>
           <RunId :id="id" label="数据集 ID" full class="mt-2" />
         </div>
-        <Button variant="ghost" size="icon-sm" aria-label="关闭数据集详情" @click="emit('close')"><X class="size-5" /></Button>
+        <Button variant="ghost" size="icon-sm" aria-label="关闭数据集详情" @click="close"><X class="size-5" /></Button>
       </header>
       <template v-if="ds">
         <div class="px-5 py-5 sm:px-7">
@@ -80,6 +79,5 @@ watch([tab,page,retry], async (_, __, cleanup) => {
         <Button size="sm" variant="outline" @click="router.push(copyLink(id))"><Copy />复制</Button>
         <Button size="sm" variant="secondary" @click="router.push(`/datasets/${id}/edit`)"><Pencil />编辑</Button>
       </footer>
-    </DialogContent>
-  </DialogPortal></DialogRoot>
+  </DetailDrawer>
 </template>

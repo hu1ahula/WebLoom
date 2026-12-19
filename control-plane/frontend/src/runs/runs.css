@@ -92,11 +92,13 @@
   .run-confirm-shade { z-index: 30; }
   .run-confirm { z-index: 31; }
   @media (prefers-reduced-motion: no-preference) {
-    .run-drawer[data-state=open] { animation: slide-in .22s ease-out; }
     .run-drawer { transition: width .18s; }
+    .run-drawer[data-state=open] { animation: detail-enter 240ms cubic-bezier(.2, 0, 0, 1); }
+    .run-drawer[data-state=closed] { animation: detail-leave 180ms ease-in; }
     .auto-switch::after { transition: transform .15s; }
   }
-  @keyframes slide-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+  @keyframes detail-enter { from { transform: translateX(100%); } }
+  @keyframes detail-leave { to { transform: translateX(100%); } }
   .run-tabs { display: flex; flex-shrink: 0; padding: 0 28px; gap: 28px; border-bottom: 1px solid var(--border); }
   .run-tabs button { padding: 12px 2px; color: var(--muted-foreground); font-size: 14px; border-bottom: 2px solid transparent; }
   .run-tabs button:hover { color: var(--foreground); }

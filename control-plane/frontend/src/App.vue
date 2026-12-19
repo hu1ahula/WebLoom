@@ -37,7 +37,7 @@ onUnmounted(() => desktop.removeEventListener('change', closeDrawer))
             <Menu class="size-5" />
           </Button>
           <DialogPortal>
-            <DialogOverlay class="overlay" />
+            <DialogOverlay class="overlay drawer-overlay" />
             <DialogContent :aria-describedby="undefined" class="drawer">
               <DialogTitle class="sr-only">工作台导航</DialogTitle>
               <Sidebar mobile @toggle="closeDrawer" @navigate="closeDrawer" />

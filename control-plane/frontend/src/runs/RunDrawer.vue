@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue'
 import { Maximize2, Minimize2, RefreshCw, X } from '@lucide/vue'
-import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import { DialogTitle } from 'reka-ui'
+import DetailDrawer from '@/components/DetailDrawer.vue'
 import { Button } from '@/components/ui/button'
 import { active, cost, count, dateTime, duration, records, tokens, triggers } from './model'
 import { useRunDetail } from './useRunDetail'
@@ -12,7 +13,7 @@ import RunResources from './RunResources.vue'
 
 const props = defineProps<{ id: string }>()
 const emit = defineEmits<{ close: []; changed: [newId?: string] }>()
-const { run, events, error, connection, sink, refresh } = useRunDetail(props.id, () => emit('changed'))
+const { run, events, error, connection, sink, refresh, stop } = useRunDetail(props.id, () => emit('changed'))
 const full = ref(false)
 const tabs = { overview: '概况', events: '事件', session: '会话', records: '数据', snapshot: '快照', artifacts: '产物' }
 const tab = ref<keyof typeof tabs>('overview')
@@ -26,10 +27,7 @@ function changed(newId?: string) {
 </script>
 
 <template>
-  <DialogRoot :open="true" @update:open="emit('close')">
-    <DialogPortal>
-      <DialogOverlay class="overlay run-shade" />
-      <DialogContent class="run-drawer" :class="{ full }" :aria-describedby="undefined">
+  <DetailDrawer v-slot="{ close }" :class="{ full }" @closing="stop" @close="emit('close')">
         <header class="flex items-start justify-between gap-2 px-5 pt-5 pb-4 sm:px-7 sm:pt-7">
           <div class="min-w-0">
             <DialogTitle class="truncate text-lg font-semibold sm:text-xl" :title="run?.taskName">{{ run?.taskName || '执行详情' }}</DialogTitle>
@@ -37,7 +35,7 @@ function changed(newId?: string) {
           </div>
           <div class="flex gap-1">
             <Button variant="ghost" size="icon-sm" class="max-md:hidden" :aria-label="full ? '退出全屏' : '全屏展开'" @click="full = !full"><Minimize2 v-if="full" /><Maximize2 v-else /></Button>
-            <Button variant="ghost" size="icon-sm" aria-label="关闭执行详情" @click="emit('close')"><X class="size-5" /></Button>
+            <Button variant="ghost" size="icon-sm" aria-label="关闭执行详情" @click="close"><X class="size-5" /></Button>
           </div>
         </header>
         <div v-if="error" class="flex items-center justify-between px-6 py-2 text-sm text-red-500" role="alert">
@@ -91,7 +89,5 @@ function changed(newId?: string) {
           </footer>
         </template>
         <p v-else-if="!error" class="m-auto text-sm text-muted-foreground">正在加载执行详情…</p>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+  </DetailDrawer>
 </template>
