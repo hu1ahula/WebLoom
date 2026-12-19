@@ -14,8 +14,15 @@ async function submit() {
   auth.busy = true
   auth.error = ''
   try {
-    // Keep the password out of Pinia state and action arguments.
-    await request('auth/login', { method: 'POST', body: JSON.stringify({ username: username.value.trim(), password: password.value.value }) })
+    if (!window.isSecureContext || !window.crypto?.subtle) {
+      auth.error = '登录需要 Web Crypto，请使用支持该功能的浏览器，通过 HTTPS 或本机 localhost 访问。'
+      return
+    }
+    // The digest is a reusable credential. Keep it out of Pinia and browser storage.
+    const account = username.value.trim()
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(password.value.value))
+    const passwordSha256 = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
+    await request('auth/login', { method: 'POST', body: JSON.stringify({ username: account, passwordSha256 }) })
     await auth.check()
     if (!auth.allowed) auth.error = '未能确认登录，请检查浏览器 Cookie 设置和服务连接。'
   } catch (e) { auth.error = message(e) }

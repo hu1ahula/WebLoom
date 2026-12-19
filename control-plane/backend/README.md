@@ -22,7 +22,7 @@
 以下为直接执行 Go 程序时的独立格式，仅在 `control-plane/backend/` 下使用，参考[独立配置测试样例](./test/testdata/standalone.yaml)。不要给 `go run` 传入工作区统一 YAML。
 
 1. 在 `config.yaml` 的 `database` 填入 `host`、`port`、`name`、`user`、`password`、`sslmode`、`maxConnections`。可改用 `CONTROL_DB_PASSWORD` 环境变量覆盖密码。建议用独立数据库，远程连接优先使用 `verify-full`。`config.yaml` 和 `runs/` 已忽略，禁止提交。
-2. 独立格式使用顶层 `auth.enabled`、`auth.username`、`auth.sessionTTL`，默认值与[统一启动](../../docs/operations.md#管理员登录)一致。管理员密码从 `ADMIN_PASSWORD` 进程变量或同目录 `.env` 读取，由独立后端计算 bcrypt 哈希。`server.listen` 必填，样例为 `127.0.0.1:8080`，只接受回环地址或 `localhost`。旧配置中的 `server.tokenEnv` 会被忽略。
+2. 独立格式使用顶层 `auth.enabled`、`auth.username`、`auth.sessionTTL`，默认值与[统一启动](../../docs/operations.md#管理员登录)一致。管理员密码从 `ADMIN_PASSWORD` 进程变量或同目录 `.env` 读取，由独立后端按与 Launcher 相同的规则计算 SHA-256 小写十六进制摘要，再以 bcrypt（成本 12）加盐哈希。`server.listen` 必填，样例为 `127.0.0.1:8080`，只接受回环地址或 `localhost`。旧配置中的 `server.tokenEnv` 会被忽略。
 3. 可在独立 `config.yaml` 同目录的 `.env` 中填写 `models[].keyEnv` 指定的模型密钥（示例 `CRAWL_MODEL_API_KEY`）。浏览器任务还需 `browser.endpointEnv` 指定的 CDP 地址（示例 `CRAWL_CDP_ENDPOINT`）。模型和 CDP 地址必须能从 Worker 容器访问。多个模型可使用不同变量名。含 `$` 或 `#` 的值建议用单引号包裹。不要提交 `.env`。
 4. 启动时自动读取所选 `-config` 文件同目录的 `.env`，不向上搜索项目根目录。进程环境变量（含显式空值）优先于 `.env`，`CONTROL_DB_PASSWORD` 再覆盖 YAML 数据库密码。`.env` 缺失时按原配置运行，读取或解析失败时退出。修改文件后需重启后端。`-check` 和 `-migrate` 使用同样的加载规则；`-check` 校验配置、文件格式和管理员凭证，Worker 凭证仍在任务入队及下发时检查。服务不会把数据库配置传给 Worker。
 
@@ -50,7 +50,7 @@ go run ./cmd/server           # 启动 HTTP 服务和队列调度器
 `GET /healthz` 公开返回 PostgreSQL 和 Docker 的可用状态。默认开启[单管理员会话认证](./internal/api/auth.go)，下列三个认证接口之外的所有 `/api` 请求均须携带有效会话，包括 SSE、产物下载及导出；未登录返回 401。浏览器通过同源 `/api` 代理发送请求，保留跨站写入保护。业务请求体为 JSON，最大 1 MiB。列表支持 `limit`（默认 20，最大 100）和 `offset`。
 
 - `GET /api/auth/session`：返回 `{enabled,authenticated}`，仅已登录时附带 `username`、`expiresInMs`（剩余毫秒）。
-- `POST /api/auth/login`：接受 `application/json` 的 `{username,password}`（最多 4 KiB），成功返回会话状态并设置 `webloom_session` Cookie，路径 `/api`，HttpOnly、SameSite=Strict，TLS 或代理设置 `X-Forwarded-Proto: https` 时附加 Secure。失败返回 401；并发校验或连续 5 次失败后的 1 分钟内返回 429。关闭认证时登录返回 403。
+- `POST /api/auth/login`：接受 `application/json` 的 `{username,passwordSha256}`（最多 4 KiB）。`passwordSha256` 是原密码 UTF-8 字节的 SHA-256 摘要，以 64 个小写十六进制字符表示。密码不裁剪、不做 Unicode 规范化。旧 `password` 字段返回 400；摘要可重放，部署时须使用 HTTPS，禁止记录请求体。成功返回会话状态并设置 `webloom_session` Cookie，路径 `/api`，HttpOnly、SameSite=Strict，TLS 或代理设置 `X-Forwarded-Proto: https` 时附加 Secure。失败返回 401；并发校验或连续 5 次失败后的 1 分钟内返回 429。关闭认证时登录返回 403。
 - `POST /api/auth/logout`：销毁当前会话，清除 Cookie，返回 204。会话仅保存在单个进程内，最多 32 个，超限淘汰最早到期者。重启全部失效；退出或到期会取消关联请求上下文，包括活动 SSE。
 
 | 接口 | 用途 |

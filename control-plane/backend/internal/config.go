@@ -3,6 +3,8 @@ package platform
 import (
 	"bufio"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -100,7 +102,7 @@ func (s RecordSink) validate() error {
 type Auth struct {
 	Enabled      *bool         `yaml:"enabled"`
 	Username     string        `yaml:"username"`
-	PasswordHash string        `yaml:"passwordHash" json:"-"`
+	PasswordHash string        `yaml:"passwordSha256Bcrypt" json:"-"`
 	SessionTTL   time.Duration `yaml:"sessionTTL"`
 }
 
@@ -243,7 +245,8 @@ func LoadConfig(filename string) (Config, error) {
 	if c.Auth.IsEnabled() {
 		password := c.Credential("ADMIN_PASSWORD")
 		if strings.TrimSpace(password) != "" && len(password) <= 72 {
-			hash, err := bcrypt.GenerateFromPassword([]byte(password), 12)
+			digest := sha256.Sum256([]byte(password))
+			hash, err := bcrypt.GenerateFromPassword(hex.AppendEncode(nil, digest[:]), 12)
 			if err != nil {
 				return Config{}, errors.New("管理员密码哈希生成失败")
 			}

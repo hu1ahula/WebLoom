@@ -20,7 +20,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-打开 [Vite](./vite.config.ts) 输出的本机地址，默认端口 `5173`。开发代理将同源 `/api` 请求转发至 `http://127.0.0.1:8080`。如果修改后端监听端口，需同步调整代理目标。默认使用[单管理员登录](../../docs/operations.md#管理员登录)，需配套升级后端。浏览器通过同源 HttpOnly Cookie 访问 API，工作台不持久化凭证。不要将 Vite 或后端代理对外开放。
+打开 [Vite](./vite.config.ts) 输出的本机地址，默认端口 `5173`。开发代理将同源 `/api` 请求转发至 `http://127.0.0.1:8080`。如果修改后端监听端口，需同步调整代理目标。默认使用[单管理员登录](../../docs/operations.md#管理员登录)，需配套升级 Launcher 与后端。浏览器用 Web Crypto 计算 `passwordSha256` 后登录；仅在 HTTPS 或本机安全上下文（如 `http://127.0.0.1`、`http://localhost`）中可用，缺少支持时不会提交明文。登录后通过同源 HttpOnly Cookie 访问 API，工作台不持久化密码或摘要。不要将 Vite 或后端代理对外开放。
 
 ## 构建与验证
 

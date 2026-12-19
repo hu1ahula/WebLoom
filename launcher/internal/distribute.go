@@ -2,6 +2,8 @@ package launcher
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -136,11 +138,16 @@ func (c config) controlInput(db resolvedDB, s *secrets) ([]byte, error) {
 		if s.template {
 			password = rand.Text() // Validate the real wire format without reading a secret.
 		}
-		hash, err := bcrypt.GenerateFromPassword([]byte(password), 12)
-		if err != nil {
-			return nil, errors.New("管理员密码哈希生成失败，请确认密码不超过 72 个 UTF-8 字节")
+		if len(password) > 72 {
+			return nil, errors.New("管理员密码不能超过 72 个 UTF-8 字节")
 		}
-		auth["username"], auth["passwordHash"], auth["sessionTTL"] = cp.Auth.Username, string(hash), cp.Auth.SessionTTL
+		// Match the browser's lowercase hex digest. Only the salted verifier leaves the launcher.
+		digest := sha256.Sum256([]byte(password))
+		hash, err := bcrypt.GenerateFromPassword(hex.AppendEncode(nil, digest[:]), 12)
+		if err != nil {
+			return nil, errors.New("管理员密码哈希生成失败")
+		}
+		auth["username"], auth["passwordSha256Bcrypt"], auth["sessionTTL"] = cp.Auth.Username, string(hash), cp.Auth.SessionTTL
 	}
 	return line(object{
 		"database": db, "server": object{"listen": cp.Listen}, "auth": auth,

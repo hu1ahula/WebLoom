@@ -114,7 +114,9 @@ controlPlane:
     sessionTTL: 168h
 ```
 
-- `username` 不含首尾空白，最多 128 字节。密码只在本地 `.env` 或进程环境提供，不复用数据库、模型、浏览器凭证变量。统一启动时 Launcher 生成带随机盐的 bcrypt 哈希（成本 12），只向 Control Plane 传递管理员名、哈希与会话配置。无需手工生成哈希，也无需数据库迁移。仅运行 Data Sink 或迁移不要求管理员密码。
+- `username` 不含首尾空白，最多 128 字节。密码只在本地 `.env` 或进程环境提供，不复用数据库、模型、浏览器凭证变量。统一启动时 Launcher 对原密码的 UTF-8 字节计算 SHA-256，将 64 位小写十六进制摘要交给 bcrypt 加盐哈希（成本 12）。只向 Control Plane 传递管理员名、最终 bcrypt 哈希与会话配置。无需手工生成摘要或哈希，也无需数据库迁移。仅运行 Data Sink 或迁移不要求管理员密码。
+- **升级时请同步更新 Launcher、后端和前端**，已有 `ADMIN_PASSWORD` 保持原值。刷新旧登录页；自有客户端需改为提交 `username` 和 `passwordSha256`，详见[登录接口](../control-plane/backend/README.md#api)。旧版明文 `password` 字段不再接受。
+- 浏览器通过 Web Crypto 在本地计算摘要，需要 HTTPS 或受信任的本机地址（如 `http://localhost`、`http://127.0.0.1`）。**固定摘要可直接重放登录**，须像密码一样保护，禁止保存或记录摘要。网络部署必须使用 HTTPS。
 - 在 `/login` 登录。会话从登录时开始计时，`sessionTTL` 为 1 秒至 365 天的整秒时长，默认 168 小时，不自动续期。侧栏底部可退出当前会话；修改密码后重启 Control Plane，所有会话失效。连续失败 5 次后暂停登录 1 分钟。
 - 仅在可信本机上可显式设置 `controlPlane.auth.enabled: false`，此时工作台跳过登录，所有本机程序可直接操作业务 API。两种模式均保留回环监听和跨站写入保护。
 - 开发环境使用同源 `/api` 代理。部署时使用独立站点和 HTTPS，反向代理须覆盖 `X-Forwarded-Proto: https`，转发 Cookie、保留原始 Host，禁止缓存认证和业务响应。避免记录请求体、Cookie 和 Set-Cookie。Cookie 不按端口隔离，不要与不可信应用共用主机名。不要直接公开 Vite 开发服务器。

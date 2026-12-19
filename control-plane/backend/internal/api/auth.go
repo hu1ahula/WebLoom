@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"net/http"
+	"regexp"
 	"sync"
 	"time"
 
@@ -13,6 +14,8 @@ import (
 )
 
 const sessionCookie = "webloom_session"
+
+var passwordDigest = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 type loginSession struct {
 	ctx     context.Context
@@ -98,7 +101,10 @@ func (a *authServer) login(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "认证已关闭"})
 		return
 	}
-	var input struct{ Username, Password string }
+	var input struct {
+		Username       string `json:"username"`
+		PasswordSHA256 string `json:"passwordSha256"`
+	}
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4096)
 	if c.ContentType() != "application/json" {
 		c.JSON(http.StatusUnsupportedMediaType, gin.H{"error": "请使用 JSON 提交登录信息"})
@@ -116,7 +122,9 @@ func (a *authServer) login(c *gin.Context) {
 		c.JSON(http.StatusTooManyRequests, gin.H{"error": "登录失败次数过多，请稍后再试"})
 		return
 	}
-	if len(input.Password) > 72 || bcrypt.CompareHashAndPassword([]byte(a.cfg.PasswordHash), []byte(input.Password)) != nil || input.Username != a.cfg.Username {
+	if !passwordDigest.MatchString(input.PasswordSHA256) ||
+		bcrypt.CompareHashAndPassword([]byte(a.cfg.PasswordHash), []byte(input.PasswordSHA256)) != nil ||
+		input.Username != a.cfg.Username {
 		a.failures++
 		if a.failures >= 5 {
 			a.blockedUntil = time.Now().Add(time.Minute)
