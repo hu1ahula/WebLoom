@@ -41,8 +41,9 @@ type Definition struct {
 	Parameters   map[string]json.RawMessage `json:"parameters"`
 	Acquisition  map[string]string          `json:"acquisition"`
 	Capabilities struct {
-		Browser Browser  `json:"browser"`
-		Skills  []string `json:"skills"`
+		Browser     Browser  `json:"browser"`
+		Skills      []string `json:"skills"`
+		Environment []string `json:"environment"`
 	} `json:"capabilities"`
 	Model struct {
 		ID            string `json:"id"`
@@ -68,6 +69,12 @@ func (d *Definition) Validate(c platform.Config, schema *dataset.Schema) error {
 	}
 	if d.Capabilities.Skills == nil {
 		d.Capabilities.Skills = []string{}
+	}
+	if d.Capabilities.Environment == nil {
+		d.Capabilities.Environment = []string{}
+	}
+	if _, err := c.SelectedEnvironment(d.Capabilities.Environment); err != nil {
+		return store.Invalid(err.Error())
 	}
 	b := &d.Capabilities.Browser
 	if b.SnapshotMode == "" {

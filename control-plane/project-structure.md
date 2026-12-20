@@ -65,7 +65,7 @@ control-plane/
 
 ### 保存定义与创建执行
 
-1. 任务编辑器从 `GET /api/task-options` 获取模型和调度选项，按数据集生成获取说明。后端在保存任务、修改或删除数据集时通过 [WithDatasetLock](./backend/internal/store/dataset_lock.go) 锁定目标数据集行。
+1. 任务编辑器从 `GET /api/task-options` 获取模型、环境变量名称和描述、调度选项，按数据集生成获取说明。后端在保存任务、修改或删除数据集时通过 [WithDatasetLock](./backend/internal/store/dataset_lock.go) 锁定目标数据集行。
 2. 手动执行、终态重跑调用 `run.Create`；定时触发调用 `run.Schedule`。两者均读取当前任务、数据集和模型配置，校验后生成[不可变快照](./backend/internal/run/snapshot.go)。
 3. [Enqueue](./backend/queries/run.sql) 再次检查任务修改时间，定时执行还检查启用状态和未结束的 Run。写入 `queued` 后，执行和重跑接口返回 HTTP 202。
 

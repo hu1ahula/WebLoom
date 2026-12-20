@@ -58,6 +58,7 @@ const taskInput = z.strictObject({
       snapshotMode: z.enum(['full', 'none']).default('full')
     }),
     tools: z.array(z.union([builtins, mountedTool])).default(['submit_records']),
+    environment: z.array(z.string().min(1)).default([]),
     skills: z.array(z.union([
       z.string().max(64).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
       z.strictObject({ name, version: name }) // Legacy CLI: versioned directory, Markdown references only.
@@ -81,7 +82,8 @@ const taskInput = z.strictObject({
 export function prepareTask(input: unknown) {
   const task = taskInput.parse(input)
   const { datasetId, recordDescription, fields } = task.output
-  const { tools, skills } = task.capabilities
+  const { tools, skills, environment } = task.capabilities
+  if (new Set(environment).size !== environment.length) throw Error('同一任务中每个环境变量只能指定一次')
   if (!tools.includes('submit_records')) throw Error('采集任务需要 submit_records')
   if (new Set(tools.map(tool => typeof tool === 'string' ? tool : tool.name)).size !== tools.length)
     throw Error('同一任务中每个工具名称只能指定一次')

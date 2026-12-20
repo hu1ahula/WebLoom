@@ -43,6 +43,9 @@ func (c config) distribute(target Target, s *secrets) (Plan, error) {
 	for _, m := range c.Models {
 		p.Exclude = append(p.Exclude, string(m.APIKey))
 	}
+	for _, v := range c.Worker.Environment {
+		p.Exclude = append(p.Exclude, v.Name, string(v.source()))
+	}
 	// Exclude references even for disabled services. No process inherits the
 	// original credential variables in addition to its resolved stdin payload.
 	for name := range s.file {
@@ -102,6 +105,10 @@ func (c config) distribute(target Target, s *secrets) (Plan, error) {
 
 func (c config) controlInput(db resolvedDB, s *secrets) ([]byte, error) {
 	cp, w := c.ControlPlane, c.Worker
+	environment, err := s.workerEnvironment(w.Environment)
+	if err != nil {
+		return nil, err
+	}
 	schedule := cp.Scheduler
 	credentials := map[string]string{}
 	models := make([]object, 0, len(c.Models))
@@ -150,7 +157,7 @@ func (c config) controlInput(db resolvedDB, s *secrets) ([]byte, error) {
 		auth["username"], auth["passwordSha256Bcrypt"], auth["sessionTTL"] = cp.Auth.Username, string(hash), cp.Auth.SessionTTL
 	}
 	return line(object{
-		"database": db, "server": object{"listen": cp.Listen}, "auth": auth, "skills": cp.Skills,
+		"database": db, "server": object{"listen": cp.Listen}, "auth": auth, "skills": cp.Skills, "environment": environment,
 		"docker": object{"image": w.Image, "network": w.Network, "cpu": w.CPU, "memoryMB": w.MemoryMB,
 			"maxConcurrency": schedule.MaxConcurrency, "pollInterval": schedule.PollInterval, "runsDir": cp.RunsDir},
 		"scheduler":  object{"cronEnabled": schedule.CronEnabled, "timezone": schedule.Timezone},

@@ -58,7 +58,11 @@ func (s server) tasks(g *gin.RouterGroup) {
 		for i, model := range s.config.Models {
 			models[i] = gin.H{"id": model.ID}
 		}
-		c.JSON(200, gin.H{"models": models, "scheduler": gin.H{
+		environment := make([]gin.H, len(s.config.Environment))
+		for i, v := range s.config.Environment {
+			environment[i] = gin.H{"name": v.Name, "description": v.Description}
+		}
+		c.JSON(200, gin.H{"models": models, "environment": environment, "scheduler": gin.H{
 			"cronEnabled": s.config.Scheduler.CronEnabled, "timezone": loc.String(),
 		}})
 	})

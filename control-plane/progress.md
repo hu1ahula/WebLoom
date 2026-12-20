@@ -1,6 +1,6 @@
 # Control Plane 开发进度
 
-P0 基本采集和 P1-01 至 P1-04 已实现。工作台已提供概览仪表盘及五个业务模块。数据库仍为迁移 **004**。使用 Skill 名称数组的 Worker 目标镜像为 **`crawl-worker:0.7.0`**，尚未构建或部署。实际数据库版本需单独核对。
+P0 基本采集和 P1-01 至 P1-04 已实现。工作台已提供概览仪表盘及五个业务模块。数据库仍为迁移 **004**。支持 Skill 和自定义环境变量名称数组的 Worker 目标镜像为 **`crawl-worker:0.7.0`**，尚未构建或部署。实际数据库版本需单独核对。
 
 [总体设计](./README.md) · [项目结构](./project-structure.md) · [数据定义](./data-model.md) · [后端运行约定](./backend/README.md) · [前端页面](./frontend/pages.md)
 
@@ -23,6 +23,7 @@ P0 基本采集和 P1-01 至 P1-04 已实现。工作台已提供概览仪表盘
 - [Data Sink](../data-sink/README.md) 阶段 01–05：独立 Go 服务、依赖检查、Kafka v2 解析、按批原子追加、分区退避、手动提交位点、可选死信和优雅退出。控制端按 Run 或数据集查询原始行，支持组合筛选及 CSV / JSONL 流式导出。
 - [迁移 003](./backend/migrations/003_flatten_datasets.sql)：单 ID 数据集、移除业务标识字段、历史快照归属映射。[迁移 004](./backend/migrations/004_dataset_json_schema.sql)：旧字段数组转 JSON Schema，支持递归校验、获取路径、结构锁、嵌套展示与导出。
 
+- [Worker 自定义环境变量](../docs/operations.md#worker-自定义环境变量)：统一配置支持单行明文或完整引用，启动检查所有声明。Task 在执行配置中独立多选，Run 只固定名称，创建容器时按当前配置注入。工作台不接收值，Agent 提示词不增加变量信息。
 - [Skill 管理与装配](./skill-tdd.md)：已实现文件管理 API、四项容量配置、Task 候选、删除保护、Docker 分发、Worker 文本读取和读取事件。[工作台](./frontend/pages.md#8-skills-管理与编辑)支持卡片管理、单 ZIP 导入导出、沉浸式单文件编辑、手动保存与冲突保护。Task 可搜索多选并提示异常引用，Run 概况仅展示快照中的候选名称。
 
 ### 工作台
@@ -48,13 +49,14 @@ P0 基本采集和 P1-01 至 P1-04 已实现。工作台已提供概览仪表盘
 ### 自动化与隔离验证
 
 - Go 测试、竞态检测、vet、sqlc 生成和检查已通过。HTTP、调度和数据查询使用数据库替身；消费端使用数据库替身和 Kafka `kfake`。覆盖事件去重、序号缺失、截断恢复、脱敏、SSE 多订阅与续读、取消、定时、Docker 失联、超时和 OOM。
-- [前端模拟 API 测试](./frontend/test/)：本机无头 Chrome 通过 53 项，登录与会话 4（含缺少 Web Crypto 时禁止提交）、导航动效 3、概览 5、执行记录 13、数据查看 4、数据集 7、采集任务 8、[Skills 与任务装配](./frontend/test/skills.spec.ts) 9。覆盖三类[详情抽屉](./frontend/src/components/DetailDrawer.vue)的滑入滑出、遮罩渐变和任务历史返回，以及[执行数据表](./frontend/src/runs/RunRecords.vue)的双向滚动翻页、跳页、失败重试和历史记录展示。任务接口另有[后端替身测试](./backend/test/task_list_test.go)。
+- [前端模拟 API 测试](./frontend/test/)：本机无头 Chrome 通过 55 项，登录与会话 4（含缺少 Web Crypto 时禁止提交）、导航动效 3、概览 5、执行记录 13、数据查看 4、数据集 7、采集任务 8、[Skills 与任务装配](./frontend/test/skills.spec.ts) 11（含环境变量 2 项）。覆盖三类[详情抽屉](./frontend/src/components/DetailDrawer.vue)的滑入滑出、遮罩渐变和任务历史返回，以及[执行数据表](./frontend/src/runs/RunRecords.vue)的双向滚动翻页、跳页、失败重试和历史记录展示。任务接口另有[后端替身测试](./backend/test/task_list_test.go)。
 - 概览接口使用 pgx 替身验证日期、夏令时、用量缺失和调度排序；使用临时内存 PGlite 与虚构数据执行生成的 SQL，核对时间边界、重复行、旧版 Token 字段、模型汇总和费用不重复累计。模拟样例为 13 行、2,000 Token、成功率 33.33%、已知费用 0.017 美元，另有 1 次费用未知。
 - 迁移 003 阶段使用 `crawl-worker:0.5.0` 在隔离 Docker 网络验证新建与接管、事件、1 批 1 条、按 `datasetId` 关联的本地记录、归档和清理。
 - 迁移 004 阶段已在本机构建 `crawl-worker:0.6.0`。Worker 模拟采集、隔离容器新建与接管、旧输入兼容及 `reviews` 对象数组提交通过。
 - [管理员认证](../docs/operations.md#管理员登录)：虚构凭证验证 Launcher 只分发 SHA-256 摘要的 bcrypt 哈希、缺失密码拒绝启动、独立配置；Go HTTP 测试覆盖旧明文请求拒绝、摘要校验、登录限流、跨站写入、Cookie、业务 API、导出、下载、退出与活动 SSE 到期断开。另用本机无头 Chrome 访问隔离的 Go 测试路由，验证包含中文、特殊字符与首尾空格的测试密码经 Web Crypto 计算摘要后登录、真实 Cookie 刷新保持、退出后业务接口恢复 401（列表为模拟数据，无外部服务）。
 - 统一配置的凭证分发、独立消费账号、子进程隔离和退出行为已通过模拟配置与测试进程验证。Windows 和 Git Bash 已验证模板检查；WSL 使用交叉编译程序验证 Shell 流程，未覆盖原生 Linux Go 编译或 macOS 实机运行。
 
+- 自定义环境变量：Launcher 与后端测试、竞态检查和 `vet` 通过。用临时配置和虚构凭证运行统一入口 `-Check`，验证正常配置通过、空引用拒绝且诊断不含值；用数据库替身验证名称校验、快照、配置轮换和装配参数。Worker 类型检查、34 项测试及 20 条商品模拟演示通过；本地 Pi、模拟模型和测试 Tool 验证工具内部读取、模型请求不含变量信息。前端和 Worker 同时测试时各有一项失败，分开重跑两套全量测试均通过。
 - Skill 后端专项测试使用临时目录、pgx 替身及本机 Docker HTTP 模拟服务；覆盖全量列表、文件操作、冲突、链接、ZIP、并发引用保护、排队后更新、传输顺序与失败清理。前端接入后 Go 测试、竞态检查和 `vet` 通过。另用无头 Chrome、前端构建产物和临时 `httptest` 服务验证真实 Go 文件 API：新建、保存中文文件、导出 ZIP、删除、重新导入并检查文件字节。该检查使用临时目录和数据库替身。Worker 类型检查和 33 项测试通过，真实 Pi 配合模拟模型验证候选隔离与脚本源码按需读取，模拟演示核对 20 条商品。`test/` 仍被现有 Git 规则忽略。
 
 ### 历史真实联调
@@ -65,6 +67,7 @@ P0 基本采集和 P1-01 至 P1-04 已实现。工作台已提供概览仪表盘
 
 ## 待专项验收
 
+- 自定义环境变量：真实 Docker 容器按 Task 注入、配置变更后的排队任务及运行中容器接管待验收。
 - Skill：实际 PostgreSQL 引用查询、新镜像构建、真实 Docker（含远程）分发及重启接管、真实采集与读取记录。
 
 真实依赖、写库、迁移及模型调用均需另行授权。[新版 Kafka 联调入口](../data-sink/test/kafka-e2e.ps1) 默认预检也会连接真实依赖。

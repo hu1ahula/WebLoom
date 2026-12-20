@@ -120,6 +120,12 @@ Worker 启动前会拒绝其他取值。浏览器启用时，该字段会传给 
 - 一个入口默认导出一个 Pi `defineTool()` 定义，名称与目录一致，使用 TypeBox 对象参数。Worker 统一通过 Code Mode 暴露。示例 [resolve_url@1.0.0](./tools/resolve_url/1.0.0/tool.ts) 只解析链接，不访问网络：`await tools.resolve_url({ baseURL: 'https://example.org/list/', href: '../item/1' })` 返回 `https://example.org/item/1`。
 - **只挂载经过审核的可信工具。** 工具模块在 Pi 子进程内执行，可访问该进程的文件、网络和环境变量。只读挂载用于防止改写工具文件，不提供代码沙箱。控制平台应按任务授权，只提供允许的工具版本及依赖。运行时不执行安装命令；只依赖现有环境的工具更新无需重建镜像。
 
+## 自定义环境变量
+
+[平台配置](../docs/operations.md#worker-自定义环境变量)声明可用变量，Task 独立选择，`capabilities.environment` 只传目标名称数组，省略视为 `[]`。平台创建容器时注入所选值。独立 CLI 使用调用方提供的环境，不读取 `.env`；所选变量缺失或为空时启动失败。旧镜像不支持该字段，使用前请从当前源码构建镜像。
+
+可信 Tool 可在内部读取 `process.env` 并仅返回业务结果。平台不把变量清单、描述或值加入提示词，不提供读取环境的工具，Skill 不会自动取得执行权限。不要将凭证写入工具描述、参数、日志、异常、返回内容、采集记录或附件。Worker 对事件文本和失败原因按已知值脱敏；原始 Pi 会话可能保存工具返回，须限制访问。
+
 ## 按需加载 Skill
 
 平台任务的 `capabilities.skills` 为名称数组。Control Plane 在启动前通过 Docker API 将各候选的最新文件写入 `/app/skills/<名称>/`，Docker Engine 自动解包，镜像不包含用户 Skill。独立 CLI 仍兼容旧格式 `[{"name":"product-price","version":"1.0.0"}]` 和示例版本目录。

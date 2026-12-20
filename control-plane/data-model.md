@@ -117,7 +117,7 @@ Worker 每个任务编译一次 Schema。批内任一记录无效时整批拒绝
     "reviews": "采集最近 20 条评价的昵称与评分",
     "reviews[].rating": "根据点亮的星星数量计算"
   },
-  "capabilities": { "browser": { "enabled": true, "snapshotMode": "none" }, "skills": [] },
+  "capabilities": { "browser": { "enabled": true, "snapshotMode": "none" }, "skills": [], "environment": [] },
   "model": { "id": "deepseek-flash", "thinkingLevel": "off" },
   "limits": { "timeoutSeconds": 600, "maxRecords": 0 }
 }
@@ -125,6 +125,7 @@ Worker 每个任务编译一次 Schema。批内任一记录无效时整批拒绝
 
 - `acquisition` 按路径指定获取方式，`.` 表示子字段，`[]` 表示每个数组元素，连续数组可写为 `matrix[][]`。示例中 `reviews` 覆盖 `reviews[].username`，`reviews[].rating` 单独补充评分规则。每个叶子（包括可选字段）都要被覆盖，不接受空说明和未知路径。
 - [任务编辑器](./frontend/src/tasks/acquisition.ts)按以下优先级确定获取说明：当前路径自定义 → 最近的自定义祖先 → 当前字段 `description` → 上级有效说明。保存时省略与上级相同的规则，恢复默认只影响当前任务。直接调用 API 时需自行提供覆盖所有叶子的 `acquisition`；[后端](./backend/internal/dataset/schema.go)只校验路径、内容和覆盖范围，不从 Schema 自动填充。
+- `capabilities.environment` 仅保存 [worker.environment](../docs/operations.md#worker-自定义环境变量) 中已声明的目标名称，例如 `["TAVILY_API_KEY", "SEARCH_REGION"]`，不得重复。省略视为 `[]`；保存、入队和装配时检查。描述、引用来源和实际值均不进入 Task、Run 或 `task.json`，不新增表或迁移。
 - `capabilities.skills` 为有序、不可重复的候选名称数组，例如 `["product-price"]`，省略视为 `[]`。保存、入队和装配时检查所选资源。删除 Skill 前用 [SkillInUse](./backend/queries/task.sql) 检查未软删除的任务（含已暂停）和未关联容器的 `queued`、`starting` 执行。无需新增表或迁移。
 - `model.id` 引用平台配置中的模型，不保存 API Key。`limits` 省略的项采用 Worker 默认值，`0` 仅关闭对应限制。
 - `next_run_at` 不入库。显式启用 Cron 后，单实例调度器每分钟读取未删除、已启用且配置了 Cron 的任务。下次触发时间按统一时区计算。跳过已有未结束 Run 的定时触发，不补停机期间错过的触发，已创建的 Run 保留。
@@ -157,7 +158,7 @@ Worker 每个任务编译一次 Schema。批内任一记录无效时整批拒绝
 | `instruction` | `definition.instruction` 加上 `tasks.name` |
 | `parameters`、`limits` | `definition` 中的对应对象 |
 | `output` | Dataset 的 `datasetId`、`recordDescription`；`jsonSchema` 和 Task 的 `acquisition` 分别下发 |
-| `capabilities` | Task 的浏览器配置、候选 Skill 名称 `skills`（默认 `[]`）和固定 `tools: ["submit_records"]`。装配时读取最新文件，正文、摘要、绝对路径均不写入快照 |
+| `capabilities` | Task 的浏览器配置、候选 Skill 名称 `skills`（默认 `[]`）、选中的环境变量名称 `environment`（空时为兼容旧 Worker 省略）和固定 `tools: ["submit_records"]`。装配时读取最新文件，正文、摘要、绝对路径均不写入快照 |
 | `model` | 下发 Worker 支持的 `thinkingLevel` 和默认 `profile`；平台根据 `definition.model.id` 选择模型，通过运行环境注入实际模型 ID、接口和凭证 |
 | `checkpoint` | 首版固定为 `null` |
 

@@ -14,7 +14,7 @@ import { download, editPath, skillPath } from '@/skills/api'
 import { useSkills } from '@/skills/useSkills'
 import SkillDialog from '@/skills/SkillDialog.vue'
 import SkillImport from '@/skills/SkillImport.vue'
-import SkillTag from '@/skills/SkillTag.vue'
+import CapabilityTag from '@/components/CapabilityTag.vue'
 import '@/runs/runs.css'
 
 const { items, search, matches, loading, error, refresh } = useSkills()
@@ -81,7 +81,7 @@ onUnmounted(() => clearTimeout(timer))
     <div v-if="cards.length" class="skill-grid mt-5 grid gap-4">
       <article v-for="s in cards" :key="s.name" class="skill-card relative flex min-w-0 flex-col rounded-xl border bg-card p-5">
         <div class="flex items-center gap-3">
-          <SkillTag :name="s.name" icon class="size-10" />
+          <CapabilityTag :name="s.name" icon class="size-10" />
           <RouterLink :to="editPath(s.name)" class="min-w-0 flex-1 truncate font-semibold after:absolute after:inset-0 after:rounded-xl" :title="s.name">{{ s.name }}</RouterLink>
           <DropdownMenuRoot><DropdownMenuTrigger as-child>
             <Button variant="ghost" size="icon-sm" class="relative -mr-2 text-muted-foreground" :aria-label="`${s.name} 操作`"><Ellipsis class="size-5" /></Button>

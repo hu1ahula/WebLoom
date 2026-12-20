@@ -39,7 +39,7 @@ flowchart LR
 ```
 
 - **[Launcher](../launcher/)** 由根目录 `start.ps1` 或 `start.sh` 调用。它解析[统一配置](../config/config.example.yaml)及[凭证引用](../config/.env.example)，通过标准输入向各服务分别分发所需配置。联合启动时，Kafka 模式等待 Data Sink 报告 `sink.ready` 后启动后端；local 模式只启动后端。
-- **Go 后端** 管理业务状态和容器生命周期，向 Worker 注入本次执行所需的模型、浏览器及提交目标配置。
+- **Go 后端** 管理业务状态和容器生命周期，向 Worker 注入本次执行所需的模型、浏览器、提交目标配置及所选自定义环境变量。
 - **[Crawl Worker](../crawl-worker/README.md)** 执行单次采集，运行 Pi Agent、调用工具、提交记录并报告执行结果。
 - **[Data Sink](../data-sink/architecture.md)** 消费 Kafka 消息，每批用一条 SQL 原子追加，每条业务记录占一行，保留重复。`worker.recordSink` 必须显式选择 `kafka` 或 `local`。local 记录只保存在 `records.jsonl`，不会自动入库。执行详情分别展示 Worker 确认数和数据库实际行数，详见[数据流与存储约定](../docs/storage.md)。
 
@@ -79,7 +79,7 @@ flowchart LR
 | 交互 | 约定 |
 | --- | --- |
 | 任务下发 | 平台分配 `taskId`、`runId`、`createdAt`，在容器启动前将完整的 [Worker 任务文件](../crawl-worker/src/task.ts) 写入 `/input/task.json`。 |
-| 运行配置 | 通过容器环境提供模型、Browserless 和提交目标配置。凭证不得写入任务快照或普通日志。浏览器任务设置 `CRAWL_CDP_ENDPOINT`。 |
+| 运行配置 | 通过容器环境提供模型、Browserless、提交目标配置及[按任务选择的环境变量](../docs/operations.md#worker-自定义环境变量)。凭证不得写入任务快照或普通日志。浏览器任务设置 `CRAWL_CDP_ENDPOINT`。 |
 | 工具与技能 | 默认启用 Code Mode 和 `submit_records`，按浏览器配置启用 Playwright MCP，默认不加载 Skill。通过[工作台 Skills](./frontend/pages.md#8-skills-管理与编辑)或[后端 API](./backend/README.md#skill-管理)维护本地文件并在 Task 的执行配置中选择候选，Pi 按需读取，不自动授权 Tool。详见 [Skill 技术设计](./skill-tdd.md)。 |
 | 实时事件 | Worker 经 stdout 发送 JSONL。平台按 `runId` 处理事件，保存脱敏的 `events.jsonl`，不逐条写入 PostgreSQL。 |
 | 取消与异常 | 排队任务可直接取消。已启动任务通过 Docker 发送停止信号，等待 Worker 清理资源。容器异常退出且没有执行摘要时，平台记录脱敏后的失败原因。 |
