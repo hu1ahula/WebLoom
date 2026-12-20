@@ -20,9 +20,10 @@ import (
 )
 
 type Spec struct {
-	RunID uuid.UUID
-	Task  []byte
-	Env   []string
+	RunID  uuid.UUID
+	Task   []byte
+	Skills []byte // optional TAR, relative to /app/skills
+	Env    []string
 }
 
 type Docker struct {
@@ -81,6 +82,9 @@ func (d *Docker) Create(ctx context.Context, s Spec) (string, error) {
 		return "", err
 	}
 	_, err = d.cli.CopyToContainer(ctx, res.ID, client.CopyToContainerOptions{DestinationPath: "/input", Content: &buf})
+	if err == nil && len(s.Skills) > 0 {
+		_, err = d.cli.CopyToContainer(ctx, res.ID, client.CopyToContainerOptions{DestinationPath: "/app/skills", Content: bytes.NewReader(s.Skills)})
+	}
 	return res.ID, err
 }
 func (d *Docker) Start(ctx context.Context, id string) error {

@@ -19,6 +19,7 @@ import (
 	"time"
 	_ "time/tzdata"
 
+	"crawler/control-plane/internal/skill"
 	"github.com/joho/godotenv"
 	"golang.org/x/crypto/bcrypt"
 	"gopkg.in/yaml.v3"
@@ -127,10 +128,12 @@ func (a Auth) validate() error {
 }
 
 type Config struct {
-	Auth       Auth       `yaml:"auth"`
-	RecordSink RecordSink `yaml:"recordSink"`
-	Scheduler  Scheduling `yaml:"scheduler"`
-	Database   Database   `yaml:"database"`
+	Skills     skill.Limits   `yaml:"skills"`
+	Library    *skill.Library `yaml:"-" json:"-"`
+	Auth       Auth           `yaml:"auth"`
+	RecordSink RecordSink     `yaml:"recordSink"`
+	Scheduler  Scheduling     `yaml:"scheduler"`
+	Database   Database       `yaml:"database"`
 	Server     struct {
 		Listen         string `yaml:"listen"`
 		LegacyTokenEnv string `yaml:"tokenEnv,omitempty"` // Accepted only for existing local YAML files; ignored.
@@ -218,7 +221,7 @@ func LoadConfig(filename string) (Config, error) {
 	if filename == "-" {
 		return ReadManagedConfig(os.Stdin)
 	}
-	c := Config{Auth: defaultAuth()}
+	c := Config{Auth: defaultAuth(), Skills: skill.DefaultLimits()}
 	f, err := os.Open(filename)
 	if err != nil {
 		return c, err
@@ -265,6 +268,7 @@ func ReadManagedConfig(r io.Reader) (Config, error) {
 		Credentials map[string]string `yaml:"credentials"`
 	}
 	doc.Config.Auth = defaultAuth()
+	doc.Config.Skills = skill.DefaultLimits()
 	d := yaml.NewDecoder(bytes.NewReader(line))
 	d.KnownFields(true)
 	if err != nil || d.Decode(&doc) != nil || d.Decode(new(any)) != io.EOF {
@@ -296,6 +300,9 @@ func (c Config) ValidateServer() error {
 	}
 	if host != "localhost" && !net.ParseIP(host).IsLoopback() {
 		return errors.New("开发模式仅允许本机监听，请将 server.listen 设为 127.0.0.1:8080 等回环地址")
+	}
+	if err := c.Skills.Validate(); err != nil {
+		return err
 	}
 	if err := c.Auth.validate(); err != nil {
 		return err

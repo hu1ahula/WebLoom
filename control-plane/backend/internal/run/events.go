@@ -9,11 +9,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	platform "crawler/control-plane/internal"
+	"crawler/control-plane/internal/skill"
 	"crawler/control-plane/internal/store"
 	"github.com/google/uuid"
 )
@@ -43,7 +45,12 @@ type Event struct {
 	ArgsOmitted  string    `json:"argsOmitted,omitempty"`
 	OK           *bool     `json:"ok,omitempty"`
 	Error        string    `json:"error,omitempty"`
-	Receipt      *struct {
+	Skill        *struct {
+		Name    string `json:"name"`
+		File    string `json:"file"`
+		Version string `json:"version,omitempty"`
+	} `json:"skill,omitempty"`
+	Receipt *struct {
 		Count       int    `json:"count,omitempty"`
 		Total       int    `json:"total,omitempty"`
 		SubmittedAt string `json:"submittedAt,omitempty"`
@@ -256,10 +263,11 @@ func (h *Events) Snapshot(r store.TaskRun) Progress {
 
 // A single writer per Run. Readers only consume complete, newline-terminated entries.
 type Journal struct {
-	hub  *Events
-	r    store.TaskRun
-	file *os.File
-	p    Progress
+	hub    *Events
+	r      store.TaskRun
+	file   *os.File
+	skills []string
+	p      Progress
 }
 
 func (h *Events) replay(r store.TaskRun, p *Progress, repair bool) error {
@@ -302,7 +310,8 @@ func (h *Events) Open(r store.TaskRun) (*Journal, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
-	j := &Journal{hub: h, r: r}
+	names, _ := SkillNames(r)
+	j := &Journal{hub: h, r: r, skills: names}
 	if err := h.replay(r, &j.p, true); err != nil {
 		return nil, err
 	}
@@ -346,6 +355,12 @@ func (j *Journal) Append(line []byte) (string, error) {
 	}
 	for _, v := range []*string{&e.Text, &e.Error, &e.Reason, &e.Browser, &e.ID, &e.ParentID, &e.Tool, &e.Model, &e.Sink, &e.SnapshotMode, &e.StopReason, &e.Status} {
 		*v = j.hub.Redact(*v)
+	}
+	if v := e.Skill; v != nil && (e.Type != "tool.end" || e.Tool != "read" || e.OK == nil || !*e.OK || e.Error != "" ||
+		!skill.ValidName(v.Name) || !slices.Contains(j.skills, v.Name) || !skill.ValidPath(v.File) ||
+		(v.Version != "" && (!skill.ValidPath(v.Version) || strings.Contains(v.Version, "/"))) ||
+		j.hub.Redact(v.Name) != v.Name || j.hub.Redact(v.File) != v.File || j.hub.Redact(v.Version) != v.Version) {
+		e.Skill = nil
 	}
 	if e.Receipt != nil {
 		e.Receipt.Ref = j.hub.Redact(e.Receipt.Ref)

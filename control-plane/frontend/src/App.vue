@@ -30,6 +30,7 @@ onUnmounted(() => desktop.removeEventListener('change', closeDrawer))
 
 <template>
   <RouterView v-if="route.name === 'login'" />
+  <RouterView v-else-if="auth.allowed && route.meta.immersive" />
   <div v-else-if="auth.allowed" class="workspace">
     <Sidebar class="desktop-sidebar" :collapsed="workspace.collapsed"
       @toggle="workspace.collapsed = !workspace.collapsed" />

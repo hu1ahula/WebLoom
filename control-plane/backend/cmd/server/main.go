@@ -18,6 +18,7 @@ import (
 	"crawler/control-plane/internal/executor"
 	"crawler/control-plane/internal/run"
 	"crawler/control-plane/internal/scheduler"
+	"crawler/control-plane/internal/skill"
 	"crawler/control-plane/internal/store"
 	"sync"
 )
@@ -84,6 +85,11 @@ func start() error {
 	if err = os.MkdirAll(c.Docker.RunsDir, 0700); err != nil {
 		return err
 	}
+	c.Library, err = skill.OpenBackend(*filename, c.Docker.RunsDir, c.Skills)
+	if err != nil {
+		return err
+	}
+	defer c.Library.Close()
 	q := store.New(db)
 	events := run.NewEvents(c)
 	srv := http.Server{

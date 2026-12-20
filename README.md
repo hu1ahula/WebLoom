@@ -80,7 +80,7 @@ docker exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:90
 ### 3. 构建 Worker，连接模型和浏览器
 
 ```bash
-docker build -t crawl-worker:0.6.0 ./crawl-worker
+docker build -t crawl-worker:0.7.0 ./crawl-worker
 ```
 
 在 `config/config.yaml` 中保留模板的数据库与 Kafka 宿主机地址，确认 `kafka.topic` 是 `crawler.records`。在已有的 `worker` 节点下设置以下字段：

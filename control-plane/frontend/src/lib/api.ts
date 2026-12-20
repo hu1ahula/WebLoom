@@ -4,7 +4,7 @@ export class ApiError extends Error {
 
 export async function request(path: string, options: RequestInit = {}) {
   const headers = new Headers(options.headers)
-  if (options.body) headers.set('Content-Type', 'application/json')
+  if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json')
   const stream = headers.get('Accept') === 'text/event-stream'
   const signals = options.signal ? [options.signal] : []
   if (!stream) signals.push(AbortSignal.timeout(25_000))

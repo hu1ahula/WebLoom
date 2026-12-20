@@ -44,6 +44,7 @@ test
 # 仅忽略运行数据，保留源码和测试样例中的 data/、runs/
 /data/
 /runs/
+/control-plane/skills/
 /infra/**/data/
 /infra/pgdata/
 /infra/kafka-data/

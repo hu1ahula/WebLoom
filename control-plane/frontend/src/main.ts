@@ -8,7 +8,7 @@ import { useAuth } from './stores/auth'
 import './style.css'
 
 declare module 'vue-router' {
-  interface RouteMeta { page?: Page }
+  interface RouteMeta { page?: Page; immersive?: boolean }
 }
 
 const OverviewPage = () => import('./views/OverviewPage.vue')
@@ -16,6 +16,9 @@ const TasksPage = () => import('./views/TasksPage.vue')
 const TaskEditor = () => import('./views/TaskEditor.vue')
 const DatasetsPage = () => import('./views/DatasetsPage.vue')
 const DatasetEditor = () => import('./views/DatasetEditor.vue')
+const SkillsPage = () => import('./views/SkillsPage.vue')
+const SkillEditor = () => import('./views/SkillEditor.vue')
+const editorMeta = { page: pages.find(p => p.name === 'skills')!, immersive: true }
 const taskPage = pages.find(p => p.name === 'tasks')!
 const datasetPage = pages.find(p => p.name === 'datasets')!
 const DataPage = () => import('./views/DataPage.vue')
@@ -32,8 +35,10 @@ const router = createRouter({
     { path: '/login', name: 'login', component: () => import('./views/LoginPage.vue') },
     ...pages.map(page => ({
       path: page.path, name: page.name, meta: { page },
-      component: page.name === 'overview' ? OverviewPage : page.name === 'runs' ? RunsPage : page.name === 'data' ? DataPage : page.name === 'datasets' ? DatasetsPage : TasksPage,
+      component: { overview: OverviewPage, runs: RunsPage, data: DataPage, datasets: DatasetsPage, tasks: TasksPage, skills: SkillsPage }[page.name],
     })),
+    { path: '/skills/new', name: 'skill-new', component: SkillEditor, meta: editorMeta },
+    { path: '/skills/:name/edit', name: 'skill-edit', component: SkillEditor, meta: editorMeta },
     { path: '/tasks/new', name: 'task-new', component: TaskEditor, meta: { page: taskPage } },
     { path: '/tasks/:id/edit', name: 'task-edit', component: TaskEditor, meta: { page: taskPage } },
     { path: '/datasets/new', name: 'dataset-new', component: DatasetEditor, meta: { page: datasetPage } },

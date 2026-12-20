@@ -10,6 +10,8 @@ control-plane/
 ├── project-structure.md      代码入口和调用关系
 ├── data-model.md             数据表、Schema、快照与状态写入
 ├── progress.md               开发状态、验收记录和待办
+├── skill-tdd.md              Skill 文件管理、装配与验收条件
+├── skills/                   服务启动时创建的资源库，Git 忽略
 ├── frontend/                 Vue 工作台
 │   ├── src/                  视图、组件、路由和业务逻辑
 │   ├── public/               静态资源
@@ -33,6 +35,7 @@ control-plane/
 | 功能 | 视图 | 主要逻辑与组件 |
 | --- | --- | --- |
 | 概览 | [OverviewPage.vue](./frontend/src/views/OverviewPage.vue) | [刷新与图表](./frontend/src/overview/)调用[概览 API](./backend/internal/api/overview.go)，读取[聚合结果](./backend/queries/overview.sql)及下一次定时计划 |
+| Skills | [SkillsPage.vue](./frontend/src/views/SkillsPage.vue)、[SkillEditor.vue](./frontend/src/views/SkillEditor.vue) | [skills/](./frontend/src/skills/)：目录请求、卡片与标签、文件树、CodeMirror 6、保存冲突和任务候选多选 |
 | 采集任务 | [TasksPage.vue](./frontend/src/views/TasksPage.vue)、[TaskEditor.vue](./frontend/src/views/TaskEditor.vue) | [tasks/](./frontend/src/tasks/)：任务详情、编辑状态、获取说明继承、定时与确认操作 |
 | 执行记录 | [RunsPage.vue](./frontend/src/views/RunsPage.vue) | [runs/](./frontend/src/runs/)：列表轮询、详情抽屉、SSE 续读、执行控制和产物 |
 | 数据查看 | [DataPage.vue](./frontend/src/views/DataPage.vue) | [data/](./frontend/src/data/)：数据集选择、筛选、列偏好、嵌套展示和导出 |
@@ -49,6 +52,7 @@ control-plane/
 | [config.go](./backend/internal/config.go)、[db.go](./backend/internal/db.go) | 受管标准输入和独立 YAML、配置校验、Worker 环境、pgx 连接池、结构检查与显式迁移 |
 | [api/](./backend/internal/api/) | `router.go` 注册路由、健康检查和跨站写入保护；`auth.go` 处理登录、内存 Session 和业务接口认证；`dataset.go`、`task.go`、`run.go` 管理业务对象；`monitor.go`、`sse.go` 处理监控与下载；`data.go`、`export.go` 处理数据查看与导出 |
 | [dataset/](./backend/internal/dataset/) | 数据集读写和引用保护；`schema.go` 校验 Draft-07 子集、获取路径并剔除展示属性 |
+| [skill/](./backend/internal/skill/) | [文件 API](./backend/internal/api/skill.go)、受限目录读写、冲突检测、发现校验、ZIP 导入导出、候选检查与 TAR 装配。资源根固定为 `control-plane/skills/` |
 | [task/](./backend/internal/task/) | 校验任务定义、模型、入口、执行限制和 Cron，计算下一次计划时间 |
 | [run/](./backend/internal/run/) | `run.go` 入队、解析模型和校验终态；`snapshot.go` 组装任务输入；`events.go` 处理事件、脱敏、归档和进度恢复 |
 | [scheduler/](./backend/internal/scheduler/) | `scheduler.go` 控制并发、领取、启动与保存终态；`monitor.go` 监听、取消、超时与回收；`reconcile.go` 接管与恢复；`cron.go` 定时触发 |
@@ -68,7 +72,7 @@ control-plane/
 ### 领取、监控与恢复
 
 1. 调度器在有可用并发名额时调用手写的 [ClaimNext](./backend/internal/store/dispatch.go)，由 sqlc 生成的 `ClaimNextForDispatch` 执行[领取 SQL](./backend/queries/run.sql)。单条 SQL 锁定队列项并改为 `starting`，仅对旧快照的下发副本转换数据集标识。
-2. Docker 创建容器时注入环境变量，随后复制 `/input/task.json`。调度器保存容器 ID、复查取消状态，再启动容器。匹配的 `run.start` 事件触发 `running` 状态更新。
+2. Docker 创建容器时注入环境变量，随后复制 `/input/task.json` 和可选的 `/app/skills/` 目录。调度器保存容器 ID、复查取消状态，再启动容器。匹配的 `run.start` 事件触发 `running` 状态更新。
 3. 监控器读取 Docker stdout，按序号过滤并归档事件。[SSE 接口](./backend/internal/api/sse.go) 从归档回放数据；[执行详情](./frontend/src/runs/useRunDetail.ts) 使用 `Last-Event-ID` 续读。
 4. 容器退出后收集产物，写入 `<runsDir>/<runId>/` 和 `.collected` 标记，核对摘要和退出信息。确认终态写入后清理容器。启动及周期核对时，[恢复逻辑](./backend/internal/scheduler/reconcile.go) 接管已有容器或从归档恢复结果，不重放已执行的网页操作。
 

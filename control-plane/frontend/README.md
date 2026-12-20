@@ -43,4 +43,5 @@ npm.cmd run dev
 - [执行列表](./src/views/RunsPage.vue) · [右侧抽屉](./src/runs/RunDrawer.vue) · [API 请求](./src/lib/api.ts) · [浏览器测试](./test/runs.spec.ts)
 - [数据查看](./src/views/DataPage.vue) · [数据组件与状态](./src/data/) · [浏览器测试](./test/data.spec.ts)
 - [数据集列表](./src/views/DatasetsPage.vue) · [编辑器](./src/views/DatasetEditor.vue) · [详情与导入](./src/datasets/) · [浏览器测试](./test/datasets.spec.ts)
+- [Skills 管理](./src/views/SkillsPage.vue) · [沉浸式编辑器](./src/views/SkillEditor.vue) · [文件树、按需加载的 CodeMirror 6 和 Task 选择器](./src/skills/) · [浏览器测试](./test/skills.spec.ts)
 - [测试配置](./playwright.config.ts) · [开发代理](./vite.config.ts) · [构建与测试脚本](./package.json)

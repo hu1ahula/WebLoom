@@ -10,7 +10,7 @@
 | --- | --- |
 | 启动器与后端 | Go 1.26.3+，Windows 使用 PowerShell 7.4+，Linux / macOS 使用 Bash。启动脚本编译所需程序，首次构建需准备 Go 模块依赖 |
 | PostgreSQL | 两个服务使用同一数据库和 Schema；应用迁移至 004，确认对应账号具备权限 |
-| Docker Engine | 本机可访问，已构建与快照兼容的 [Worker 镜像](../crawl-worker/README.md#docker-单任务运行)，当前示例为 `crawl-worker:0.6.0` |
+| Docker Engine | 本机可访问，已构建与快照兼容的 [Worker 镜像](../crawl-worker/README.md#docker-单任务运行)，当前示例为 `crawl-worker:0.7.0` |
 | Kafka 模式 | 预建结果 Topic 和可选的死信 Topic。当前使用可信网络内的 PLAINTEXT，确认 Worker 和 Data Sink 都能访问 Broker 公布的地址 |
 | 模型与浏览器 | Worker 能访问所选模型 API；开启浏览器的任务还需要可从容器访问的 [Browserless CDP](#容器访问宿主机) |
 | 前端 | Node.js 22.12+ 和 npm，开发服务器单独启动 |
@@ -98,6 +98,7 @@ npm.cmd run dev
 | `browser.cdpEndpoint` | 原 `browser.endpointEnv` 指向的变量改写为完整引用，如 `'${BROWSER_CDP_ENDPOINT}'` |
 | `models[].apiKey` | 保留 `id` 和 `baseURL`，原 `keyEnv` 改写为 `'${DEEPSEEK_API_KEY}'` 等引用。移除 `credentials`，值移至凭证来源 |
 | `controlPlane` | `server.listen` → `listen`；将原 `scheduler` 和 `docker.maxConcurrency`、`docker.pollInterval` 合并至 `controlPlane.scheduler`。原 `docker.runsDir: ./runs` 对应 `controlPlane.runsDir: ./control-plane/backend/runs`，相对工作区根解析，已有归档不移动 |
+| `controlPlane.skills` | 可选容量限制（MiB），默认 `maxEditSizeMB: 1`、`maxFileSizeMB: 10`、`maxTotalSizeMB: 20`、`maxAssemblySizeMB: 50`，从小到大允许相等，最大 1024。目录固定，不提供路径配置 |
 | `worker` | 原 `docker` 下的 `image`、`network`、`cpu`、`memoryMB`。`recordSink.type` → `worker.recordSink`，`recordSink.kafka.loopbackHost` → `worker.kafkaLoopbackHost` |
 | `dataSink` | 保持 `groupId`、`deadLetterTopic`、`maxFetchBytes`；将 `dataSink.service` 下各项上移至 `dataSink`，按需保留 `dataSink.database` |
 
@@ -173,6 +174,7 @@ controlPlane:
 
 Docker 桥接模式下，容器中的 `localhost` 和 `127.0.0.1` 指向容器自身。宿主机能访问 SSH 隧道，不保证 Worker 也能访问。
 
+- **Skill**：正常启动自动创建 `control-plane/skills/`，`-Check` 不创建。限制该目录的系统用户读写权限并独立备份，切勿放入凭证或链接。关闭认证时[文件管理 API](../control-plane/backend/README.md#skill-管理)也允许匿名写入。使用非空 Skill 名称数组前，须从当前源码构建 `crawl-worker:0.7.0` 并更新 `worker.image`；远程 Docker 主机须预先具备该镜像。无需数据库迁移或共享挂载。
 - **浏览器**：将 Worker 可访问的完整 Browserless CDP 地址（含路径和令牌）放在 `browser.cdpEndpoint` 引用的凭证变量中。支持 `ws`、`wss`、`http`、`https`。在启动后端的同一终端执行 `./start.ps1 -Check` 或 `./start.sh --check`，核对脱敏的 CDP 来源和目标类别。Docker Desktop 访问宿主机转发端口时可使用 `host.docker.internal`，保留原协议、端口、路径和查询参数。HTTP(S) 发现返回的 WebSocket 地址也要能从容器访问。
 - **Kafka**：`worker.kafkaLoopbackHost` 只改写 Worker 连接 Broker 时遇到的回环主机，包括 Kafka 返回的 Leader 地址。原生 Data Sink 使用原始地址。该设置不会修改 CDP 配置。
 - **凭证**：模型选项只表示配置了模型 ID。若提示凭证缺失，检查所用启动入口、`models[].apiKey` 或 `browser.cdpEndpoint` 引用与对应变量名，避免粘贴密钥或完整连接地址。

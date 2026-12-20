@@ -75,6 +75,7 @@ func WithEvents(cfg platform.Config, q *store.Queries, events *run.Events, check
 	s.overview(g)
 	s.datasets(g)
 	s.data(g)
+	s.skills(g)
 	s.tasks(g)
 	s.runs(g)
 	s.monitoring(g)

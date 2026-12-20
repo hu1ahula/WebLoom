@@ -70,7 +70,7 @@ flowchart LR
 1. **触发**：工作台和直接调用执行或重跑接口均创建 `manual` 执行。全局 Cron 开启后，调度器每分钟检查数据库中的有效计划，按需创建 `scheduled` 执行。任务接口按查询时刻计算 `nextRunAt`。
 2. **入队**：平台读取 Task 和关联的 Dataset，生成完整快照，写入 `task_runs`，状态为 `queued`。手动调用此时即可获得 `runId`。
 3. **调度**：检查 Worker 全局并发容量（浏览器和模型分项并发暂缓），按优先级和入队时间领取 Run，在数据库事务内将状态更新为 `starting`。
-4. **启动**：领取事务提交后，解析运行环境，创建容器并注入环境变量，复制 `task.json`，再保存 `container_id`。复查取消状态后启动容器，收到匹配的 `run.start` 后进入 `running`。
+4. **启动**：领取事务提交后，解析运行环境，按快照中的名称打包最新 Skill。创建容器并注入环境变量，复制 `task.json` 和所选资源，再保存 `container_id`。复查取消状态后启动容器，收到匹配的 `run.start` 后进入 `running`。
 5. **监控**：平台从 Docker 日志流读取事件，在内存中汇总进度，经 SSE 推送给前端。平台重启时，按 `runId` 标签核对活动容器并恢复监控。
 6. **结束**：容器退出后收集产物，结合 Worker 摘要、退出情况和取消状态确定终态。确认归档和数据库结果均已保存后清理容器；收集失败时保留容器供检查。
 
@@ -80,7 +80,7 @@ flowchart LR
 | --- | --- |
 | 任务下发 | 平台分配 `taskId`、`runId`、`createdAt`，在容器启动前将完整的 [Worker 任务文件](../crawl-worker/src/task.ts) 写入 `/input/task.json`。 |
 | 运行配置 | 通过容器环境提供模型、Browserless 和提交目标配置。凭证不得写入任务快照或普通日志。浏览器任务设置 `CRAWL_CDP_ENDPOINT`。 |
-| 工具与技能 | 默认启用 Code Mode 和 `submit_records`，按浏览器配置启用 Playwright MCP，默认不加载 Skill。只允许平台授权的外部工具和技能版本。 |
+| 工具与技能 | 默认启用 Code Mode 和 `submit_records`，按浏览器配置启用 Playwright MCP，默认不加载 Skill。通过[工作台 Skills](./frontend/pages.md#8-skills-管理与编辑)或[后端 API](./backend/README.md#skill-管理)维护本地文件并在 Task 的执行配置中选择候选，Pi 按需读取，不自动授权 Tool。详见 [Skill 技术设计](./skill-tdd.md)。 |
 | 实时事件 | Worker 经 stdout 发送 JSONL。平台按 `runId` 处理事件，保存脱敏的 `events.jsonl`，不逐条写入 PostgreSQL。 |
 | 取消与异常 | 排队任务可直接取消。已启动任务通过 Docker 发送停止信号，等待 Worker 清理资源。容器异常退出且没有执行摘要时，平台记录脱敏后的失败原因。 |
 | 执行产物 | 从 `/app/runs` 收集 `result.json`、`session.jsonl` 等产物，按 `runs/{runId}/` 归档。通过校验的摘要合并到 `task_runs.result`，平台可因超时、OOM 或取消修正终态。会话文件按敏感数据保护。 |

@@ -41,7 +41,8 @@ type Definition struct {
 	Parameters   map[string]json.RawMessage `json:"parameters"`
 	Acquisition  map[string]string          `json:"acquisition"`
 	Capabilities struct {
-		Browser Browser `json:"browser"`
+		Browser Browser  `json:"browser"`
+		Skills  []string `json:"skills"`
 	} `json:"capabilities"`
 	Model struct {
 		ID            string `json:"id"`
@@ -64,6 +65,9 @@ func (d *Definition) Validate(c platform.Config, schema *dataset.Schema) error {
 	}
 	if i.AllowedHosts == nil {
 		i.AllowedHosts = []string{}
+	}
+	if d.Capabilities.Skills == nil {
+		d.Capabilities.Skills = []string{}
 	}
 	b := &d.Capabilities.Browser
 	if b.SnapshotMode == "" {
@@ -167,8 +171,13 @@ func Save(ctx context.Context, q *store.Queries, c platform.Config, id uuid.UUID
 	if in.DatasetID == uuid.Nil {
 		return zero, store.Invalid("请指定数据集 ID")
 	}
+	release, err := c.Library.Acquire(ctx, in.Definition.Capabilities.Skills)
+	if err != nil {
+		return zero, store.Invalid(err.Error())
+	}
+	defer release()
 	var saved store.Task
-	err := q.WithDatasetLock(ctx, in.DatasetID, func(tx *store.Queries) error {
+	err = q.WithDatasetLock(ctx, in.DatasetID, func(tx *store.Queries) error {
 		var err error
 		saved, err = saveLocked(ctx, tx, c, id, in)
 		return err

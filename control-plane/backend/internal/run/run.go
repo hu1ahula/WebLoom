@@ -48,6 +48,11 @@ func enqueue(ctx context.Context, q *store.Queries, c platform.Config, taskID uu
 	if err = d.Validate(c, schema); err != nil {
 		return zero, err
 	}
+	release, err := c.Library.Acquire(ctx, d.Capabilities.Skills)
+	if err != nil {
+		return zero, store.Invalid(err.Error())
+	}
+	defer release()
 	if _, err = c.WorkerEnv(d.Model.ID, d.Capabilities.Browser.Enabled); err != nil {
 		return zero, store.Invalid(err.Error())
 	}
@@ -69,6 +74,15 @@ func enqueue(ctx context.Context, q *store.Queries, c platform.Config, taskID uu
 		return zero, ErrChanged
 	}
 	return r, err
+}
+
+// SkillNames reads the immutable selection, never the Task's current definition.
+func SkillNames(r store.TaskRun) ([]string, error) {
+	var input struct{ Capabilities struct{ Skills []string } }
+	if json.Unmarshal(r.TaskSnapshot, &input) != nil {
+		return nil, errors.New("执行快照中的 Skill 列表无效")
+	}
+	return input.Capabilities.Skills, nil
 }
 
 func Environment(c platform.Config, r store.TaskRun) ([]string, error) {

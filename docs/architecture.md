@@ -115,7 +115,7 @@ flowchart LR
 
 - [CLI](../crawl-worker/src/cli.ts) 读取 `/input/task.json`，为本次执行创建独立目录。[上下文装配](../crawl-worker/src/context.ts) 准备模型、工具与 MCP 配置，[Supervisor](../crawl-worker/src/supervisor.ts) 通过 Pi RPC 管理执行、限制、用量和取消。
 - 浏览器任务在容器内按需启动官方 Playwright MCP，通过 CDP 访问外部 Chrome。Pi RPC 和 MCP 都使用标准输入输出通信，不需要额外开放 MCP 端口。无浏览器任务跳过该进程。
-- 平台当前固定下发 `submit_records`，默认 `skills: []`。Worker 还支持按版本挂载可信工具和 Skill，独立 CLI 可使用本机 Chrome。能力范围见 [Worker 说明](../crawl-worker/README.md)。
+- 平台固定下发 `submit_records`，默认 `skills: []`。Task 可通过 API 选择 Skill 名称。Control Plane 在装配时从 `control-plane/skills/` 读取所选目录，将 TAR 通过 Docker API 传入 `/app/skills/`。Pi 仅发现这些候选，按需读取文本，不直接执行自带脚本。独立 CLI 兼容旧版 Skill 和可信工具的版本目录，可使用本机 Chrome。能力范围见 [Worker 说明](../crawl-worker/README.md)。
 - **恢复边界**：平台可接管仍存在的 Worker 容器。新 Run 不续接旧 Pi 对话、浏览器页面或业务游标，`checkpoint` 当前为 `null`。
 
 ## 6. 当前范围

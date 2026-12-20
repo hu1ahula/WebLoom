@@ -7,6 +7,15 @@ UPDATE tasks SET name=$2, dataset_id=$3, definition=$4,
     cron=$5, priority=$6, enabled=$7, updated_at=now()
 WHERE id=$1 AND deleted_at IS NULL RETURNING *;
 
+-- name: SkillInUse :one
+SELECT EXISTS (
+    SELECT 1 FROM tasks WHERE deleted_at IS NULL
+    AND (definition #> '{capabilities,skills}') ? sqlc.arg(skill_name)::text
+    UNION ALL
+    SELECT 1 FROM task_runs WHERE status IN ('queued','starting') AND container_id IS NULL
+    AND (task_snapshot #> '{capabilities,skills}') ? sqlc.arg(skill_name)::text
+) AS in_use;
+
 -- name: GetTask :one
 SELECT * FROM tasks WHERE id=$1 AND deleted_at IS NULL;
 
