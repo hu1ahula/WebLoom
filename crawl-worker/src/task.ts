@@ -58,7 +58,10 @@ const taskInput = z.strictObject({
       snapshotMode: z.enum(['full', 'none']).default('full')
     }),
     tools: z.array(z.union([builtins, mountedTool])).default(['submit_records']),
-    skills: z.array(z.strictObject({ name, version: name })).default([])
+    skills: z.array(z.union([
+      z.string().max(64).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+      z.strictObject({ name, version: name }) // Legacy CLI: versioned directory, Markdown references only.
+    ])).default([])
   }),
   model: z.strictObject({
     profile: z.literal('default-model').default('default-model'),
@@ -82,7 +85,7 @@ export function prepareTask(input: unknown) {
   if (!tools.includes('submit_records')) throw Error('采集任务需要 submit_records')
   if (new Set(tools.map(tool => typeof tool === 'string' ? tool : tool.name)).size !== tools.length)
     throw Error('同一任务中每个工具名称只能指定一次')
-  if (new Set(skills.map(s => s.name)).size !== skills.length) throw Error('同一任务中每个 Skill 名称只能指定一次')
+  if (new Set(skills.map(s => typeof s === 'string' ? s : s.name)).size !== skills.length) throw Error('同一任务中每个 Skill 名称只能指定一次')
   const { entryURLs, allowedHosts } = task.instruction
   if (task.capabilities.browser.enabled && !entryURLs.length) throw Error('浏览器任务缺少入口')
   for (const entry of entryURLs) {

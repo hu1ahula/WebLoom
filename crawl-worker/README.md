@@ -29,7 +29,7 @@ npm.cmd run demo
 在 `crawl-worker/` 目录构建 Linux 镜像：
 
 ```powershell
-docker build -t crawl-worker:0.6.0 .
+docker build -t crawl-worker:0.7.0 .
 ```
 
 镜像使用 Node.js 24 和锁文件中的生产依赖，以 `node` 用户（UID 1000）运行 `node src/cli.ts /input/task.json`。不包含 `.env`、Chrome、Skill、外部工具、示例、测试或历史产物。容器按完整任务执行一次，退出时返回 Worker 退出码。
@@ -44,7 +44,7 @@ $id = docker create --init --env-file .\worker.env `
   --mount "type=bind,src=$skills,dst=/app/skills,readonly" `
   --mount "type=bind,src=$tools,dst=/app/tools,readonly" `
   --mount "type=bind,src=$output,dst=/app/runs" `
-  crawl-worker:0.6.0
+  crawl-worker:0.7.0
 if ($LASTEXITCODE -ne 0) { throw '创建容器失败' }
 try {
   docker cp .\task-run.json "${id}:/input/task.json"
@@ -57,7 +57,7 @@ try {
 ```
 
 - `worker.env` 放在版本控制之外，使用 Docker `--env-file` 的 `KEY=value` 格式，不要给值加引号。配置 `CRAWL_MODEL_BASE_URL`、`CRAWL_MODEL_ID`、`CRAWL_MODEL_API_KEY`。浏览器任务还需 `CRAWL_CDP_ENDPOINT`，镜像默认 `CRAWL_REQUIRE_CDP=true`，缺少地址时在调用模型前失败。地址要从容器内可达，`localhost` 指容器自身。
-- 不使用外部工具或 Skill 时可分别省略 `/app/tools` 或 `/app/skills` 挂载及对应的路径解析。选择 Skill 时目录布局为 `/app/skills/<名称>/<版本>/SKILL.md`。输入文件和 Skill 应允许容器用户读取，输出目录应允许 UID 1000 写入。每次执行使用独立的输出目录。
+- 不使用外部工具或 Skill 时可分别省略 `/app/tools` 或 `/app/skills` 挂载及对应的路径解析。平台任务使用 `/app/skills/<名称>/SKILL.md`，旧版独立任务使用 `/app/skills/<名称>/<版本>/SKILL.md`。输入文件和 Skill 应允许容器用户读取，输出目录应允许 UID 1000 写入。每次执行使用独立的输出目录。
 - 控制平台也可以用 Docker API 在创建容器后、启动前写入 `/input/task.json`，或直接只读挂载此文件。标准输出为 JSONL 事件。未挂载输出目录时，删除容器前要从 `/app/runs` 取回产物。会话可能包含敏感数据。
 - 本机已用隔离网络内的模拟模型验证无浏览器任务、Skill 挂载、Code Mode 提交、结果取回及缺少 CDP 时的失败路径。远程 Browserless 的本地输出采集、模拟模型的真实 Kafka 提交已分别验证。
 
@@ -122,22 +122,22 @@ Worker 启动前会拒绝其他取值。浏览器启用时，该字段会传给 
 
 ## 按需加载 Skill
 
-在任务的 `capabilities.skills` 中按名称和版本选择候选 Skill。已有任务格式保持不变。
+平台任务的 `capabilities.skills` 为名称数组。Control Plane 在启动前通过 Docker API 将各候选的最新文件写入 `/app/skills/<名称>/`，Docker Engine 自动解包，镜像不包含用户 Skill。独立 CLI 仍兼容旧格式 `[{"name":"product-price","version":"1.0.0"}]` 和示例版本目录。
 
 ```json
 {
   "capabilities": {
     "browser": { "enabled": true, "snapshotMode": "none" },
-    "skills": [{ "name": "product-price", "version": "1.0.0" }]
+    "skills": ["product-price"]
   }
 }
 ```
 
-1. Worker 禁用默认 Skill 发现，用 `--skill` 逐个指定 `skills/<名称>/<版本>/SKILL.md`。Pi 在本机解析文件头，首轮系统提示词仅列出名称、简介和路径。参见 [Pi 的 Skill 加载说明](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md#understand-how-skills-load)。
-2. 模型按简介判断是否调用 `read`。读取后，正文作为工具结果进入后续上下文。需要更多细节时，可继续读取同一版本目录中 `references/` 下的 Markdown 文件。长文件支持 `offset`、`limit` 分段读取。
-3. `read` 限定在所选入口和 Markdown 参考文件。未选择 Skill 时不提供该工具。成功读取时，标准输出的 `tool.end` 事件包含 `skill.name`、`skill.version`、`skill.file`。读取的正文可在会话中查看。
+1. Worker 禁用默认 Skill 发现，用 `--skill` 逐个指定所选 `SKILL.md` 的绝对路径。Pi 在本机解析文件头，首轮系统提示词仅列出名称、简介和路径。参见 [Pi 的 Skill 加载说明](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md#understand-how-skills-load)。
+2. 模型按简介判断是否调用 `read`。读取后，正文作为工具结果进入后续上下文。名称数组允许读取所选目录内的 UTF-8 文本，包括脚本源码；不直接执行自带脚本，不开放 Shell，不授予额外 Tool 权限。旧版对象只允许入口与该版本 `references/` 下的 Markdown。长文件支持 `offset`、`limit` 分段读取。
+3. 未选择 Skill 时不提供 `read`。成功读取时，标准输出的 `tool.end` 事件包含 `skill.name`、相对路径 `skill.file`；仅旧版输入另有 `skill.version`。读取的正文可在会话中查看。
 
-每个名称只能选择一个版本。文件头中的 `name` 需与任务一致，`description` 应说明适用场景，且不能设置 `disable-model-invocation: true`。示例见 [product-price](./skills/product-price/1.0.0/SKILL.md)。缺失或不可用的 Skill 会在请求模型前报错。选中 Skill 只代表允许模型使用，必需的输出约束应放在任务和提交校验中。
+同一名称只能选择一次。文件头中的 `name` 需与任务一致，`description` 应说明适用场景，且不能设置 `disable-model-invocation: true`。示例见 [product-price](./skills/product-price/1.0.0/SKILL.md)。缺失或不可用的 Skill 会在请求模型前报错。选中 Skill 只代表允许模型使用，必需的输出约束应放在任务和提交校验中。
 
 ## 当前版本的输入和产物
 

@@ -150,7 +150,7 @@ func (c config) controlInput(db resolvedDB, s *secrets) ([]byte, error) {
 		auth["username"], auth["passwordSha256Bcrypt"], auth["sessionTTL"] = cp.Auth.Username, string(hash), cp.Auth.SessionTTL
 	}
 	return line(object{
-		"database": db, "server": object{"listen": cp.Listen}, "auth": auth,
+		"database": db, "server": object{"listen": cp.Listen}, "auth": auth, "skills": cp.Skills,
 		"docker": object{"image": w.Image, "network": w.Network, "cpu": w.CPU, "memoryMB": w.MemoryMB,
 			"maxConcurrency": schedule.MaxConcurrency, "pollInterval": schedule.PollInterval, "runsDir": cp.RunsDir},
 		"scheduler":  object{"cronEnabled": schedule.CronEnabled, "timezone": schedule.Timezone},

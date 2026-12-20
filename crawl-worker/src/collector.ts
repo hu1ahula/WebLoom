@@ -6,7 +6,7 @@ import { createReadToolDefinition, loadSkills, type ExtensionAPI } from '@earend
 import type { Task } from './task.ts'
 import { createSubmitter } from './records.ts'
 import { openSink } from './sinks.ts'
-import { resolveSkillRead, selectedSkills } from './skills.ts'
+import { resolveSkillRead, selectedSkills, textOperations } from './skills.ts'
 import { loadTools } from './tools.ts'
 
 function result(details: object) {
@@ -37,22 +37,22 @@ export default async function collector(pi: ExtensionAPI) {
         s => s.filePath === path && s.name === name && !s.disableModelInvocation
       ))
       if (invalid) {
-        ctx.ui.notify('请检查 Skill 的 name、description 和模型可见性 ' + invalid.name + '@' + invalid.version, 'error')
+        ctx.ui.notify('请检查 Skill 的 name、description 和模型可见性 ' + invalid.label, 'error')
         return { action: 'handled' }
       }
     })
 
     // The CLI leaves the generic reader disabled. Only this scoped replacement is activated.
-    const read = createReadToolDefinition(process.cwd())
     pi.registerTool({
-      ...read,
+      ...createReadToolDefinition(process.cwd()),
       label: '读取任务 Skill',
-      description: 'Read an available SKILL.md or its references/*.md by absolute path. Use offset/limit for long files.',
-      promptSnippet: 'Read the selected skill instructions and their Markdown references only.',
+      description: 'Read a selected SKILL.md or its permitted UTF-8 references by absolute path. Versioned skills allow only Markdown under references/. Use offset/limit for long files.',
+      promptSnippet: 'Read selected skill text as reference only. Never execute skill scripts.',
       promptGuidelines: [],
       async execute(id, input, signal, update, ctx) {
         const { path, info } = resolveSkillRead(skills, input.path)
-        const output = await read.execute(id, { ...input, path }, signal, update, ctx)
+        const reader = createReadToolDefinition(process.cwd(), { operations: textOperations(path) })
+        const output = await reader.execute(id, { ...input, path }, signal, update, ctx)
         return { ...output, details: { ...output.details, skill: info } }
       }
     })

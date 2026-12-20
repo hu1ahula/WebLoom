@@ -29,6 +29,11 @@ controlPlane:
     password: '${ADMIN_PASSWORD}'
     sessionTTL: 168h  # 登录后固定有效期，重启后端会清除所有会话
   runsDir: ./control-plane/backend/runs  # 相对工作区根目录，沿用已有归档
+  skills:  # 固定目录 control-plane/skills；省略时采用以下默认值
+    maxEditSizeMB: 1
+    maxFileSizeMB: 10
+    maxTotalSizeMB: 20
+    maxAssemblySizeMB: 50
   scheduler:
     cronEnabled: false
     timezone: Asia/Shanghai
@@ -36,7 +41,7 @@ controlPlane:
     pollInterval: 1s
 
 worker:
-  image: crawl-worker:0.6.0
+  image: crawl-worker:0.7.0
   network: bridge
   cpu: 1
   memoryMB: 1024

@@ -13,6 +13,7 @@
 | `task_runs` | Control Plane | 每次执行一行；同时承担持久队列和历史记录，保存不可变的业务快照、可变状态、容器关联和摘要 |
 | Kafka 结果 Topic | Worker 生产，Data Sink 消费 | 传递已校验的记录批次；消费进度由 Kafka 消费者组维护 |
 | `dataset_records` | Data Sink 追加 | Control Plane 按 Run 或数据集查询、统计与导出。所有数据集共用一张表 |
+| `control-plane/skills/` | Control Plane 管理，服务器管理员也可直接维护 | 用户的 Skill 原文件，独立备份。数据库只存候选名称，不保留版本包 |
 | 运行归档 | Worker 生成产物，Control Plane 收集并归档事件 | 执行详情与排障；本地模式的业务记录也保存在这里 |
 
 ```mermaid
@@ -28,7 +29,7 @@ Control Plane 维护[数据库迁移](../control-plane/backend/migrations/)。Da
 
 ## 2. 入队快照和运行环境
 
-[入队逻辑](../control-plane/backend/internal/run/run.go)把 Task 与当时的 Dataset 合并为[执行快照](../control-plane/backend/internal/run/snapshot.go)。平台在启动容器前将任务写入 `/input/task.json`。
+[入队逻辑](../control-plane/backend/internal/run/run.go)把 Task 与当时的 Dataset 合并为[执行快照](../control-plane/backend/internal/run/snapshot.go)。平台在启动容器前将任务写入 `/input/task.json`。快照固定 Skill 名称列表；装配时从本地目录读取最新文件，经 Docker API 传入容器的 `/app/skills/`。宿主机稍后的修改不影响容器内副本。模型读取过的内容可能出现在会话归档中，Skill 不应包含凭证。
 
 | 在哪里确定 | 内容 | 何时变化 |
 | --- | --- | --- |

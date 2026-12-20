@@ -13,11 +13,15 @@ import Pager from '@/runs/Pager.vue'
 import { fields, resolve, restore } from './acquisition'
 import { getTask, instructions, limits, nextTime, pretty, type Options, type Task } from './model'
 import { scheduleLabel } from './schedule'
+import SkillTag from '@/skills/SkillTag.vue'
+import { useSkills } from '@/skills/useSkills'
 
 const props = defineProps<{ id: string; suspended: boolean; scheduler?: Options['scheduler'] }>()
 const emit = defineEmits<{ close: []; view: [id: string]; execute: [task: Task] }>()
 const task = shallowRef<Task>(), ds = shallowRef<Dataset>(), history = shallowRef<RunRow[]>([])
 const def = computed(() => task.value?.definition)
+const selected = computed(() => def.value?.capabilities.skills ?? [])
+const { byName, issues, loading: checking, error: skillError, refresh } = useSkills(selected)
 const rules = computed(() => {
   if (!ds.value || !def.value) return []
   const list = fields(ds.value.jsonSchema)
@@ -98,6 +102,11 @@ watch([tab,page,retry,() => props.suspended], async (_, [, , , wasSuspended], cl
           <h3>执行配置</h3><dl>
             <dt>模型</dt><dd>{{ def.model.id }}</dd><dt>思考深度</dt><dd>{{ def.model.thinkingLevel }}</dd>
             <dt>浏览器</dt><dd>{{ def.capabilities.browser.enabled ? `已开启 · 快照 ${def.capabilities.browser.snapshotMode}` : '关闭' }}</dd>
+            <dt>Skills</dt><dd class="flex min-w-0 flex-wrap gap-1.5">
+              <span v-if="!selected.length">—</span>
+              <SkillTag v-for="name in selected" :key="name" :name :description="byName.get(name)?.description" :issue="issues.get(name)" />
+              <button v-if="skillError" class="text-xs text-red-500" @click="refresh">无法获取 Skill 信息，重试</button>
+            </dd>
           </dl>
           <h3>执行限制</h3><dl><template v-for="(meta,k) in limits" :key="k"><dt>{{ meta[0] }}</dt><dd>{{ def.limits[k] === 0 ? '不限' : count(def.limits[k] ?? meta[1]) }}</dd></template></dl>
           <h3>定时计划</h3><dl>
@@ -109,7 +118,7 @@ watch([tab,page,retry,() => props.suspended], async (_, [, , , wasSuspended], cl
       </div>
       <footer v-if="task" class="flex justify-end gap-2 border-t p-4 sm:px-7">
         <Button size="sm" variant="outline" @click="$router.push(`/tasks/${id}/edit`)"><Pencil />编辑任务</Button>
-        <Button size="sm" variant="secondary" @click="emit('execute',task)"><Play />立即执行</Button>
+        <Button size="sm" variant="secondary" :disabled="checking || !!issues.size" @click="emit('execute',task)"><Play />立即执行</Button>
       </footer>
   </DetailDrawer>
 </template>

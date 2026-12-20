@@ -89,7 +89,13 @@ type config struct {
 	}
 	Models       []model
 	ControlPlane struct {
-		Auth      authConfig
+		Auth   authConfig
+		Skills struct {
+			Edit     *int64 `yaml:"maxEditSizeMB" json:"maxEditSizeMB,omitempty"`
+			File     *int64 `yaml:"maxFileSizeMB" json:"maxFileSizeMB,omitempty"`
+			Total    *int64 `yaml:"maxTotalSizeMB" json:"maxTotalSizeMB,omitempty"`
+			Assembly *int64 `yaml:"maxAssemblySizeMB" json:"maxAssemblySizeMB,omitempty"`
+		}
 		Listen    string
 		RunsDir   string `yaml:"runsDir"`
 		Scheduler struct {

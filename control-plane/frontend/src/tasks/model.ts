@@ -21,7 +21,7 @@ export interface Input {
   definition: {
     instruction: Record<keyof typeof instructions, string> & { entryURLs: string[]; allowedHosts: string[] }
     parameters: Record<string, unknown>; acquisition: Rules
-    capabilities: { browser: { enabled: boolean; snapshotMode: string } }
+    capabilities: { browser: { enabled: boolean; snapshotMode: string }; skills: string[] }
     model: { id: string; thinkingLevel: string }; limits: Partial<Record<keyof typeof limits, number>>
   }
 }
@@ -32,7 +32,7 @@ export interface TaskRow extends Task {
 export function emptyTask(): Input {
   return { name: '', datasetId: '', priority: 0, enabled: true, cron: null, definition: {
     instruction: { goal: '', scope: '', strategy: '', completionCriteria: '', entryURLs: [''], allowedHosts: [] },
-    parameters: {}, acquisition: {}, capabilities: { browser: { enabled: true, snapshotMode: 'none' } },
+    parameters: {}, acquisition: {}, capabilities: { browser: { enabled: true, snapshotMode: 'none' }, skills: [] },
     model: { id: '', thinkingLevel: 'off' }, limits: {},
   } }
 }
@@ -41,6 +41,7 @@ export async function getTask(id: string, signal: AbortSignal) {
   const response = await request(`tasks/${id}`, { signal })
   const text = await response.text()
   const task = JSON.parse(text) as Task
+  task.definition.capabilities.skills ??= []
   // Preserve user-supplied parameter numbers when editing or copying the definition.
   task.definition.parameters = (parse(text) as Task).definition.parameters ?? {}
   return task

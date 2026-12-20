@@ -23,7 +23,7 @@ func Snapshot(t store.Task, ds store.Dataset, schema *dataset.Schema, d task.Def
 			"datasetId": ds.ID, "recordDescription": ds.Description,
 			"jsonSchema": schema.Definition(false), "acquisition": d.Acquisition,
 		},
-		"capabilities": map[string]any{"browser": d.Capabilities.Browser, "tools": []string{"submit_records"}, "skills": []string{}},
+		"capabilities": map[string]any{"browser": d.Capabilities.Browser, "tools": []string{"submit_records"}, "skills": append([]string{}, d.Capabilities.Skills...)},
 		"model":        map[string]string{"profile": "default-model", "thinkingLevel": d.Model.ThinkingLevel},
 		"limits":       d.Limits, "checkpoint": nil,
 	})

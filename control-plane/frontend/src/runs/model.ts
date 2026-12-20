@@ -26,6 +26,7 @@ export interface Run {
 export interface RunRow extends Run { totalCount: number }
 export interface RunDetail extends Run {
   taskSnapshot: {
+    capabilities?: { skills?: string[] }
     instruction: {
       name: string; goal?: string; scope?: string; strategy?: string; entryURLs?: string[]; completionCriteria?: string
     }

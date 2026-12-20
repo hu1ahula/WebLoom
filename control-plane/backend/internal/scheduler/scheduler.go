@@ -123,12 +123,20 @@ func (s *Scheduler) execute(ctx context.Context, r store.TaskRun) bool {
 	}
 	setup, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
-	id, err := s.Docker.Create(setup, executor.Spec{RunID: r.ID, Task: r.TaskSnapshot, Env: env})
+	names, err := run.SkillNames(r)
+	if err != nil {
+		return s.finish(ctx, r, run.Failure(err.Error()))
+	}
+	archive, err := s.Config.Library.Pack(setup, names)
+	if err != nil {
+		return s.finish(ctx, r, run.Failure("装配 Skill 失败："+err.Error()))
+	}
+	id, err := s.Docker.Create(setup, executor.Spec{RunID: r.ID, Task: r.TaskSnapshot, Env: env, Skills: archive})
 	if err != nil {
 		if id != "" {
 			s.remove(ctx, id)
 		}
-		return s.finish(ctx, r, run.Failure("创建容器或写入 task.json 失败"))
+		return s.finish(ctx, r, run.Failure("创建容器或写入 task.json、Skill 文件失败"))
 	}
 	// The database may have committed even if the reply was lost.
 	n, err := s.Queue.AttachContainer(setup, store.AttachContainerParams{ID: r.ID, ContainerID: &id})

@@ -221,6 +221,23 @@ func (q *Queries) SetTaskEnabled(ctx context.Context, arg SetTaskEnabledParams) 
 	return i, err
 }
 
+const skillInUse = `-- name: SkillInUse :one
+SELECT EXISTS (
+    SELECT 1 FROM tasks WHERE deleted_at IS NULL
+    AND (definition #> '{capabilities,skills}') ? $1::text
+    UNION ALL
+    SELECT 1 FROM task_runs WHERE status IN ('queued','starting') AND container_id IS NULL
+    AND (task_snapshot #> '{capabilities,skills}') ? $1::text
+) AS in_use
+`
+
+func (q *Queries) SkillInUse(ctx context.Context, skillName string) (bool, error) {
+	row := q.db.QueryRow(ctx, skillInUse, skillName)
+	var in_use bool
+	err := row.Scan(&in_use)
+	return in_use, err
+}
+
 const updateTask = `-- name: UpdateTask :one
 UPDATE tasks SET name=$2, dataset_id=$3, definition=$4,
     cron=$5, priority=$6, enabled=$7, updated_at=now()

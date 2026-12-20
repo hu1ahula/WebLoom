@@ -15,7 +15,7 @@
 
 **正常启动会领取已有排队任务，可能产生费用。** 启动前核对服务实例和队列。按模式启动时，`kafka` 会先启动 Data Sink，消费消息、写库并推进位点；`local` 只启动后端。仅启动后端不会改变提交模式。配置、凭证、退出与排障见[运行指南](../../docs/operations.md)。
 
-需要 Go 1.26.3+、自行提供的 PostgreSQL 数据库、可访问的 Docker Engine 和已构建的 `crawl-worker:0.6.0` 镜像。旧镜像要求 `output.fields`，不能执行新版任务。程序不会启动 PostgreSQL、创建数据库、拉取镜像或加载 Worker 目录的 `.env`。
+需要 Go 1.26.3+、自行提供的 PostgreSQL 数据库、可访问的 Docker Engine 和已构建的 `crawl-worker:0.7.0` 镜像。0.6.0 不支持平台下发的非空 Skill 名称数组。程序不会启动 PostgreSQL、创建数据库、拉取镜像或加载 Worker 目录的 `.env`。
 
 ### 独立部署兼容入口
 
@@ -40,14 +40,14 @@ go run ./cmd/server           # 启动 HTTP 服务和队列调度器
 
 1. 由用户核对目标数据库、`control_plane_goose_version` 的已应用版本和待执行迁移。确认账号具备修改表、创建函数和索引的权限。
 2. 停止 Control Plane 和 Data Sink，确认没有在途 Worker 或其他写入，完整备份数据库。停止后端不会自动终止已启动的容器。003 删除 `identity_fields`，004 引入嵌套结构，无法无损自动降级，回退需要恢复相应备份。
-3. 确认本机已有 `crawl-worker:0.6.0`，将统一配置的 `worker.image`（独立格式为 `docker.image`）改为该标签。
+3. 确认目标 Docker 主机已有 `crawl-worker:0.7.0`，将统一配置的 `worker.image`（独立格式为 `docker.image`）改为该标签。
 4. 完成以上检查后，由用户在工作区根目录显式执行 `./start.ps1 -Migrate` 或 `./start.sh --migrate`。核对版本、ID、定义、任务关联、历史快照和原始记录归属，再按提交模式启动配套服务及前端。
 
 原 V1 保留 ID。V2 起按原 ID 与版本确定性生成独立 UUID，名称追加 `_V2` 等后缀，任务外键同步更新。`task_runs.task_snapshot` 和 `dataset_records` 不改写；`run_dataset_id(task_snapshot)` 解析历史归属，旧排队任务仅在下发时转换副本。
 
 ## API
 
-`GET /healthz` 公开返回 PostgreSQL 和 Docker 的可用状态。默认开启[单管理员会话认证](./internal/api/auth.go)，下列三个认证接口之外的所有 `/api` 请求均须携带有效会话，包括 SSE、产物下载及导出；未登录返回 401。浏览器通过同源 `/api` 代理发送请求，保留跨站写入保护。业务请求体为 JSON，最大 1 MiB。列表支持 `limit`（默认 20，最大 100）和 `offset`。
+`GET /healthz` 公开返回 PostgreSQL 和 Docker 的可用状态。默认开启[单管理员会话认证](./internal/api/auth.go)，下列三个认证接口之外的所有 `/api` 请求均须携带有效会话，包括 SSE、产物下载及导出；未登录返回 401。浏览器通过同源 `/api` 代理发送请求，保留跨站写入保护。普通业务请求体为 JSON，最大 1 MiB；Skill 文本保存与上传另设容量限制。列表支持 `limit`（默认 20，最大 100）和 `offset`。
 
 - `GET /api/auth/session`：返回 `{enabled,authenticated}`，仅已登录时附带 `username`、`expiresInMs`（剩余毫秒）。
 - `POST /api/auth/login`：接受 `application/json` 的 `{username,passwordSha256}`（最多 4 KiB）。`passwordSha256` 是原密码 UTF-8 字节的 SHA-256 摘要，以 64 个小写十六进制字符表示。密码不裁剪、不做 Unicode 规范化。旧 `password` 字段返回 400；摘要可重放，部署时须使用 HTTPS，禁止记录请求体。成功返回会话状态并设置 `webloom_session` Cookie，路径 `/api`，HttpOnly、SameSite=Strict，TLS 或代理设置 `X-Forwarded-Proto: https` 时附加 Secure。失败返回 401；并发校验或连续 5 次失败后的 1 分钟内返回 429。关闭认证时登录返回 403。
@@ -135,6 +135,28 @@ go run ./cmd/server           # 启动 HTTP 服务和队列调度器
 [统一配置](../../config/config.example.yaml)要求显式选择 `worker.recordSink`。`local` 模式将记录保存在 `runs/<runId>/records.jsonl`，`test/laptops-e2e.ps1` 使用该模式。`kafka` 模式共用 `kafka.brokers` 和 `kafka.topic`，Docker Desktop 访问宿主机可设置 `worker.kafkaLoopbackHost: host.docker.internal`。独立格式仍使用 `recordSink.type` 与 `recordSink.kafka`。
 
 集群和 Topic 应与 Data Sink 一致。Worker 必须能访问引导地址及 Kafka 公布的各 Broker 地址；地址已可达时省略 `worker.kafkaLoopbackHost`。该可选映射从 Worker 0.4.0 起支持，仅替换回环主机名，保留端口。当前使用可信网络 PLAINTEXT。目标通过 Worker 环境变量下发，不进入任务快照，启动新容器时取当前配置。Kafka 模式不生成 `records.jsonl`，发送失败不回退；`result.records` 表示已确认提交量，实际入库按 `run_id` 另查。详见 [Data Sink 联调说明](../../data-sink/README.md#7-开发顺序与验收)。
+
+## Skill 管理
+
+正常启动时，统一入口使用 Launcher 指定的 `control-plane/backend/` 工作目录，独立入口要求配置文件位于 `control-plane/backend/`，两者均定位到同级 `control-plane/skills/`。目录不存在时创建，不存入 Git。独立配置用顶层 `skills`，统一配置用 `controlPlane.skills`，字段相同。四项上限依次为 `maxEditSizeMB`、`maxFileSizeMB`、`maxTotalSizeMB`、`maxAssemblySizeMB`，默认 1、10、20、50 MiB，取值满足 `1 ≤ 编辑 ≤ 文件 ≤ 单个 Skill ≤ 单次装配 ≤ 1024`。单个 Skill 最多 200 个文件、10 层子目录。
+
+`<name>/SKILL.md` 的 Frontmatter 必须有与目录一致的 `name` 和非空 `description`（最多 1024 字符）。名称允许 1–64 个小写字母、数字和非连续的内部连字符，避开系统保留名。不要设置 `disable-model-invocation: true`。通过目录扫描发现，不需要导入数据库。所有接口受平台认证开关控制，关闭时允许匿名读写，仍检查跨站请求、路径和文件类型。
+
+| `/api/skills` 下的接口 | 请求与响应 |
+| --- | --- |
+| `GET /api/skills?q=&limit=20&offset=0` | 按名称、描述搜索；返回 `{items,total}`，元数据含 `name,description,valid,issues,updatedAt`，时间指入口修改时间 |
+| `POST /api/skills`、`GET /:name`、`DELETE /:name` | 以 `{name,description}` 创建、查看元数据、删除。被未删除 Task 或待分发 Run 引用时删除返回 409 |
+| `GET /api/skills?all=true` | 一次获取全部元数据，保留 `{items,total}` 结构，可用 `q`，不可与 `limit` 或 `offset` 同时使用 |
+| `GET /:name/tree` | 文件树返回节点数组，类型为 `file` 或 `directory` |
+| `GET /:name/files?path=SKILL.md`、`PUT /:name/files` | 返回 `{path,content,size,hash}`。保存提交 `{path,content,hash}`，原始字节摘要不匹配返回 409。只编辑 UTF-8 文本 |
+| `POST /:name/files`、`DELETE /:name/files?path=...` | `{path,type}` 创建；删除文件或空目录，入口不能直接删除 |
+| `POST /:name/rename` | `{from,to}` 在同一 Skill 内移动，不覆盖现有目标，不移动入口 |
+| `POST /:name/upload?path=...`、`GET /:name/download?path=...` | 上传新文件、下载附件，允许普通二进制文件 |
+| `POST /import`、`GET /:name/export` | 管理页导入单个 ZIP；新建编辑器首次保存提交单独的 `SKILL.md`，受 `maxEditSizeMB` 限制。成功返回 201 及元数据，不覆盖已有目录；导出带名称目录的 ZIP |
+
+上传、导入使用 `multipart/form-data`，仅一个 `file` 字段。ZIP 可在根部放入口或包含一个与 `name` 相同的顶层目录。所有路径均为 Skill 内部相对路径，使用 `/`。不接受越界、链接和特殊文件，隐藏文件及临时文件不参与分发。文件冲突返回 409、容量超限返回 413、非文本编辑返回 415。
+
+Task 设置 `definition.capabilities.skills: ["product-price"]`，不选时省略或传 `[]`。入队固定名称，创建容器前打包最新内容，上传至 `/app/skills` 后才允许启动。装配失败不会静默跳过。修改本地目录不影响已装配的 Worker。候选、成功读取的 `tool.end.skill` 和实际执行结果相互独立。详见 [TDD](../skill-tdd.md) 和 [Worker 读取范围](../../crawl-worker/README.md#按需加载-skill)。
 
 ## P1 运行约定
 
