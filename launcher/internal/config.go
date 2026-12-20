@@ -106,6 +106,7 @@ type config struct {
 		}
 	} `yaml:"controlPlane"`
 	Worker struct {
+		Environment       []workerVariable
 		Image             string
 		Network           string
 		CPU               float64
@@ -135,7 +136,7 @@ func Load(root, path string, target Target, check bool) (Plan, error) {
 	dec.KnownFields(true)
 	if dec.Decode(&cfg) != nil || dec.Decode(new(any)) != io.EOF {
 		// YAML errors can contain literal credentials. Never forward the decoder error.
-		return Plan{}, errors.New("统一配置字段、类型或凭证引用错误；请对照 config/config.example.yaml，旧 server/docker/recordSink/credentials 需迁移，敏感字段仅接受 ${NAME}")
+		return Plan{}, errors.New("统一配置字段、类型或凭证引用错误；请对照 config/config.example.yaml，旧 server/docker/recordSink/credentials 需迁移，密码、模型 Key 和 CDP 地址仅接受 ${NAME}")
 	}
 	if err = cfg.validate(target); err != nil {
 		return Plan{}, err
@@ -184,9 +185,18 @@ func (c config) validate(target Target) error {
 		values = append(values, m.ID, m.BaseURL)
 		refs = append(refs, m.APIKey)
 	}
+	for _, variable := range w.Environment {
+		values = append(values, variable.Name, variable.Description)
+		if ref := variable.source(); ref != "" {
+			if strings.EqualFold(string(ref), string(c.Database.Password)) || strings.EqualFold(string(ref), string(s.Database.Password)) {
+				return errors.New("Worker 环境变量不能引用数据库密码")
+			}
+			refs = append(refs, ref)
+		}
+	}
 	for _, ref := range refs {
 		if ref != "" && strings.EqualFold(string(ref), string(cp.Auth.Password)) {
-			return errors.New("管理员密码必须使用独立的变量，不能复用数据库、模型或浏览器凭证引用")
+			return errors.New("管理员密码必须使用独立的变量，不能复用数据库、模型、浏览器或 Worker 环境变量的凭证引用")
 		}
 	}
 	for _, v := range []*string{s.Database.User, s.StartupTimeout, s.ShutdownTimeout, s.RetryInitial, s.RetryMax} {
@@ -196,7 +206,7 @@ func (c config) validate(target Target) error {
 	}
 	for _, v := range append(values, c.Kafka.Brokers...) {
 		if strings.Contains(v, "${") || strings.Contains(v, "$(") {
-			return errors.New("仅密码、模型 Key 和 CDP 地址字段允许变量引用")
+			return errors.New("仅密码、模型 Key、CDP 地址和 worker.environment 的 value 允许变量引用")
 		}
 	}
 	return nil

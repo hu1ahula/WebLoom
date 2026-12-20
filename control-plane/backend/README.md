@@ -24,7 +24,7 @@
 1. 在 `config.yaml` 的 `database` 填入 `host`、`port`、`name`、`user`、`password`、`sslmode`、`maxConnections`。可改用 `CONTROL_DB_PASSWORD` 环境变量覆盖密码。建议用独立数据库，远程连接优先使用 `verify-full`。`config.yaml` 和 `runs/` 已忽略，禁止提交。
 2. 独立格式使用顶层 `auth.enabled`、`auth.username`、`auth.sessionTTL`，默认值与[统一启动](../../docs/operations.md#管理员登录)一致。管理员密码从 `ADMIN_PASSWORD` 进程变量或同目录 `.env` 读取，由独立后端按与 Launcher 相同的规则计算 SHA-256 小写十六进制摘要，再以 bcrypt（成本 12）加盐哈希。`server.listen` 必填，样例为 `127.0.0.1:8080`，只接受回环地址或 `localhost`。旧配置中的 `server.tokenEnv` 会被忽略。
 3. 可在独立 `config.yaml` 同目录的 `.env` 中填写 `models[].keyEnv` 指定的模型密钥（示例 `CRAWL_MODEL_API_KEY`）。浏览器任务还需 `browser.endpointEnv` 指定的 CDP 地址（示例 `CRAWL_CDP_ENDPOINT`）。模型和 CDP 地址必须能从 Worker 容器访问。多个模型可使用不同变量名。含 `$` 或 `#` 的值建议用单引号包裹。不要提交 `.env`。
-4. 启动时自动读取所选 `-config` 文件同目录的 `.env`，不向上搜索项目根目录。进程环境变量（含显式空值）优先于 `.env`，`CONTROL_DB_PASSWORD` 再覆盖 YAML 数据库密码。`.env` 缺失时按原配置运行，读取或解析失败时退出。修改文件后需重启后端。`-check` 和 `-migrate` 使用同样的加载规则；`-check` 校验配置、文件格式和管理员凭证，Worker 凭证仍在任务入队及下发时检查。服务不会把数据库配置传给 Worker。
+4. 启动时自动读取所选 `-config` 文件同目录的 `.env`，不向上搜索项目根目录。进程环境变量（含显式空值）优先于 `.env`，`CONTROL_DB_PASSWORD` 再覆盖 YAML 数据库密码。`.env` 缺失时按原配置运行，读取或解析失败时退出。修改文件后需重启后端。`-check` 和 `-migrate` 使用同样的加载规则；`-check` 校验配置、文件格式和管理员凭证，模型及浏览器凭证在任务入队及下发时检查。独立后端在顶层 `environment` 声明[自定义环境变量](../../docs/operations.md#worker-自定义环境变量)，格式与统一配置的 `worker.environment` 相同，启动与 `-check` 要求全部有值。统一模式只接收 Launcher 已解析的值。服务不会把数据库配置传给 Worker。
 
 ```powershell
 go run ./cmd/server -check    # 离线校验配置，不连接数据库、Docker 或模型
@@ -67,7 +67,7 @@ go run ./cmd/server           # 启动 HTTP 服务和队列调度器
 | `GET /api/datasets/:id/records/export` | 按相同条件流式下载 CSV 或 JSONL |
 | `POST /api/tasks`、`PUT /api/tasks/:id`、`DELETE /api/tasks/:id` | 创建、完整替换、软删除任务，历史 Run 保留 |
 | `GET /api/tasks`、`GET /api/tasks/:id` | 任务列表、详情；均返回单个下次计划触发时间 `nextRunAt`，没有可用时间时为 `null` |
-| `GET /api/task-options` | 已配置的 `models[].id`、`scheduler.cronEnabled` 及实际生效的 `scheduler.timezone`（默认 UTC），不探测外部服务 |
+| `GET /api/task-options` | 已配置的 `models[].id`、`environment: [{name, description}]`（不含值和来源）、`scheduler.cronEnabled` 及实际生效的 `scheduler.timezone`（默认 UTC），不探测外部服务 |
 | `POST /api/tasks/:id/run` | 手动创建独立 Run，返回 HTTP 202 和 `{runId,status}` |
 | `GET /api/runs`、`GET /api/tasks/:id/runs`、`GET /api/runs/:id` | 执行列表、单任务历史、含快照的执行详情；两个列表支持 `?status=queued` 等单状态筛选，排队列表按领取顺序展示 |
 | `POST /api/tasks/:id/enable`、`POST /api/tasks/:id/disable` | 启停此任务的定时触发，保留已入队执行与手动执行能力 |
@@ -127,6 +127,8 @@ go run ./cmd/server           # 启动 HTTP 服务和队列调度器
   }
 }
 ```
+
+`definition.capabilities.environment` 可传已声明的目标名称数组，默认 `[]`。保存、入队和装配时校验，不接受任意宿主机变量或直接传值。快照只固定名称，创建容器时从当前配置注入所选值，详情见[数据模型](../data-model.md)。
 
 快照在入队时生成，非敏感模型 ID 暂存在 `result.model`，启动时按 ID 查配置。原始会话、附件、事件、任务输入都可能含业务敏感信息，须限制归档目录和 API 访问。
 

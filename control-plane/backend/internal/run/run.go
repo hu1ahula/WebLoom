@@ -89,12 +89,23 @@ func Environment(c platform.Config, r store.TaskRun) ([]string, error) {
 	var ref struct{ Model string }
 	var input struct {
 		Metadata     struct{ RunID, TaskID uuid.UUID }
-		Capabilities struct{ Browser task.Browser }
+		Capabilities struct {
+			Browser     task.Browser
+			Environment []string
+		}
 	}
 	if json.Unmarshal(r.Result, &ref) != nil || json.Unmarshal(r.TaskSnapshot, &input) != nil || input.Metadata.RunID != r.ID || input.Metadata.TaskID != r.TaskID {
 		return nil, errors.New("执行快照与实例不匹配")
 	}
-	return c.WorkerEnv(ref.Model, input.Capabilities.Browser.Enabled)
+	env, err := c.WorkerEnv(ref.Model, input.Capabilities.Browser.Enabled)
+	if err != nil {
+		return nil, err
+	}
+	selected, err := c.SelectedEnvironment(input.Capabilities.Environment)
+	if err != nil {
+		return nil, err
+	}
+	return append(env, selected...), nil
 }
 
 func Failure(reason string) store.FinishParams {

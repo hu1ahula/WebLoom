@@ -159,6 +159,7 @@ var credentialKey = regexp.MustCompile(`(?i)^(?:user|login|pass|pwd|passwd)$|(?:
 type Events struct {
 	root    string
 	secrets []string
+	mask    *strings.Replacer
 	mu      sync.RWMutex
 	live    map[uuid.UUID]Progress
 }
@@ -169,6 +170,18 @@ func NewEvents(c platform.Config) *Events {
 		h.secrets = append(h.secrets, c.Credential(m.KeyEnv))
 	}
 	h.secrets = append(h.secrets, c.Credential(c.Browser.EndpointEnv))
+	for _, variable := range c.Environment {
+		h.secrets = append(h.secrets, variable.Value)
+	}
+	// Match the whole credential before any shorter literal it contains.
+	slices.SortFunc(h.secrets, func(a, b string) int { return len(b) - len(a) })
+	var pairs []string
+	for _, secret := range h.secrets {
+		if secret != "" {
+			pairs = append(pairs, secret, "[redacted]")
+		}
+	}
+	h.mask = strings.NewReplacer(pairs...)
 	return h
 }
 func (h *Events) Redact(v string) string {
@@ -184,10 +197,8 @@ func (h *Events) redact(v string, pattern *regexp.Regexp) string {
 	if v == "" {
 		return ""
 	}
-	for _, secret := range h.secrets {
-		if secret != "" {
-			v = strings.ReplaceAll(v, secret, "[redacted]")
-		}
+	if h.mask != nil {
+		v = h.mask.Replace(v)
 	}
 	return pattern.ReplaceAllString(v, "[redacted]")
 }

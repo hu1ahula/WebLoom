@@ -101,6 +101,8 @@ worker:
 - `DEEPSEEK_API_KEY`：模型密钥。使用其他供应商时，同步调整 `config/config.yaml` 中的 `models[]`，包括实际模型 ID、`baseURL` 和密钥变量引用。
 - `BROWSER_CDP_ENDPOINT`：填写 Worker 可访问的完整 Browserless WebSocket 地址。同一 Compose 网络内使用主机 `browserless`、端口 `3000`，查询参数 `token` 使用第 2 步的令牌值。请直接填写完整值，`.env` 不支持嵌套引用。
 
+可选：在 `worker.environment` 声明[自定义环境变量](./docs/operations.md#worker-自定义环境变量)，在任务的「执行配置」中选择要注入的变量。默认不注入。密钥使用 `.env` 引用，不要写入任务或 Skill。
+
 如果使用外部中间件或其他网络，请参阅[容器网络配置](./docs/operations.md#容器访问宿主机)。只需本地文件时，可将 `worker.recordSink` 改为 `local` 并跳过 Kafka；结果保存在执行产物 `records.jsonl`，不会自动入库。
 
 ### 4. 检查配置、初始化数据库并启动

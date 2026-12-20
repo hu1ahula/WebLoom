@@ -381,10 +381,10 @@ sequenceDiagram
 | 目录与配置 | `.gitignore`、`config/config.example.yaml`、`launcher/internal/{config,distribute}.go`、`control-plane/backend/internal/config.go`、`control-plane/backend/cmd/server/main.go`：固定目录定位、容量配置、权限检查、服务初始化。 |
 | 后端资源服务 | [文件服务](./backend/internal/skill/)与 `backend/internal/api/skill.go`：全量与分页列表、安全文件操作、首次在线保存及归档，见 §5.1。 |
 | 依赖与入口 | `frontend/{package.json,package-lock.json}` 锁定 CodeMirror 6 和语言扩展；`frontend/src/{navigation.ts,main.ts,App.vue}` 管理导航、懒加载路由和沉浸式布局。 |
-| 通信与复用 | `frontend/src/lib/api.ts` 兼容 `FormData`；[skills/](./frontend/src/skills/) 中的 `api.ts`、`useSkills.ts`、`SkillTag.vue` 统一类型、文件请求、本地筛选及图标配色。标签自身不请求目录。 |
+| 通信与复用 | `frontend/src/lib/api.ts` 兼容 `FormData`；[skills/](./frontend/src/skills/) 中的 `api.ts`、`useSkills.ts` 统一类型、文件请求和本地筛选；[CapabilityTag.vue](./frontend/src/components/CapabilityTag.vue) 统一图标配色。标签自身不请求目录。 |
 | 管理页面 | [SkillsPage.vue](./frontend/src/views/SkillsPage.vue)、`frontend/src/skills/{SkillImport,SkillDialog}.vue`：卡片、筛选、刷新、位置恢复、ZIP 弹窗和删除确认。 |
 | 文件编辑 | [SkillEditor.vue](./frontend/src/views/SkillEditor.vue)、`frontend/src/skills/{FileTree.vue,SourceEditor.vue,languages.ts,useEditor.ts}`：树操作、CodeMirror、首次保存、离开保护与冲突处理。 |
-| Task | `frontend/src/views/TaskEditor.vue`、`frontend/src/tasks/{model.ts,useEditor.ts,TaskDrawer.vue}`、[SkillPicker.vue](./frontend/src/skills/SkillPicker.vue)：执行配置多选、引用校验、复制任务回显与只读详情。复用 `backend/internal/task/task.go`、`backend/internal/run/{run,snapshot}.go`。 |
+| Task | `frontend/src/views/TaskEditor.vue`、`frontend/src/tasks/{model.ts,useEditor.ts,TaskDrawer.vue}`、[CapabilityPicker.vue](./frontend/src/tasks/CapabilityPicker.vue)：执行配置多选、引用校验、复制任务回显与只读详情。复用 `backend/internal/task/task.go`、`backend/internal/run/{run,snapshot}.go`。 |
 | Run | `frontend/src/runs/{model.ts,RunDrawer.vue}`：可选快照字段、概况只读标签。事件和会话组件不变。 |
 | 引用检查 | `backend/queries/task.sql`、`backend/internal/store/task.sql.go`：增加 Task 和待装配 Run 的引用查询，通过 `sqlc generate` 更新生成文件。 |
 | 分发与归档 | `backend/internal/scheduler/scheduler.go`、`backend/internal/executor/docker.go`、`backend/internal/run/events.go`：上传、失败回收、原有事件元数据归档。 |

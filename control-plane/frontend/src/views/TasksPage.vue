@@ -111,7 +111,7 @@ function changed(id?: string) { if (id) run.value = id; void load() }
         <Button variant="secondary" size="sm" class="rounded-lg" @click="router.push('/tasks/new')"><Plus />新建任务</Button>
       </div>
     </div>
-    <p v-if="optionsError" role="alert" class="mx-5 mb-3 text-red-500">调度配置读取失败：{{ optionsError }}</p>
+    <p v-if="optionsError" role="alert" class="mx-5 mb-3 text-red-500">任务选项读取失败：{{ optionsError }}</p>
     <p v-else-if="options && !options.scheduler.cronEnabled && rows.some(t => t.cron && t.enabled)" class="mx-5 mb-4 text-xs text-muted-foreground">全局定时调度已关闭，当前仅可手动执行。</p>
     <p v-if="error && rows.length" role="alert" class="mx-5 mb-3 text-red-500">{{ error }}，当前保留上次结果</p>
     <table class="ds-table task-table">
@@ -151,7 +151,7 @@ function changed(id?: string) { if (id) run.value = id; void load() }
     </footer>
   </section>
   <DatasetDrawer v-if="dataset" :id="dataset" @close="dataset = ''" />
-  <TaskDrawer v-if="detail" :id="detail" :scheduler="options?.scheduler" :suspended="!!run" @close="detail = ''" @execute="ask($event, '立即执行')" @view="run = $event" />
+  <TaskDrawer v-if="detail" :id="detail" :scheduler="options?.scheduler" :environment="options?.environment" :suspended="!!run" @close="detail = ''" @execute="ask($event, '立即执行')" @view="run = $event" />
   <RunDrawer v-if="run" :key="run" :id="run" @close="run = ''; load()" @changed="changed" />
   <TaskConfirm v-if="pending" v-bind="pending" :busy="busy" :error="actionError" @close="pending = undefined" @confirm="confirm" />
 </template>

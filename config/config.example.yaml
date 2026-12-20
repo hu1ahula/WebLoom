@@ -1,5 +1,5 @@
 # 复制本文件为 config/config.yaml，并将同目录的 .env.example 复制为 .env。
-# 敏感字段只接受完整的 ${变量名}。同名进程环境变量优先，包括显式空值。
+# 密码、模型 Key 和 CDP 地址只接受完整的 ${变量名}。同名进程环境变量优先，包括显式空值。
 database:
   host: 127.0.0.1
   port: 5432
@@ -45,6 +45,14 @@ worker:
   network: bridge
   cpu: 1
   memoryMB: 1024
+  # 可选。只注入任务选中的变量；声明后启动时必须有值。密钥请引用 .env。
+  environment:
+    # - name: TAVILY_API_KEY
+    #   description: Tavily 搜索服务
+    #   value: '${TAVILY_API_KEY}'
+    - name: SEARCH_REGION
+      description: 搜索区域
+      value: 'cn'
   recordSink: kafka  # kafka 启动两个服务；local 只启控制平台，结果仅写 JSONL
   kafkaLoopbackHost: host.docker.internal  # 仅 Worker 使用；不需映射时填 ''
 

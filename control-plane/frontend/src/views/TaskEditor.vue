@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ChevronDown, ChevronRight, LoaderCircle, Play, Plus, RotateCcw, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import Picker from '@/data/Picker.vue'
 import DatasetDrawer from '@/datasets/DatasetDrawer.vue'
 import TaskConfirm from '@/tasks/TaskConfirm.vue'
 import TaskSchedule from '@/tasks/TaskSchedule.vue'
-import SkillPicker from '@/skills/SkillPicker.vue'
-import { instructions, limits, limitKeys } from '@/tasks/model'
+import CapabilityPicker from '@/tasks/CapabilityPicker.vue'
+import { useSkills } from '@/skills/useSkills'
+import { environmentIssues, instructions, limits, limitKeys } from '@/tasks/model'
 import { useEditor } from '@/tasks/useEditor'
 import '@/runs/runs.css'
 import '@/datasets/datasets.css'
@@ -16,7 +17,12 @@ import '@/tasks/tasks.css'
 
 const { draft, def, instruction, dataset, options, selectDataset, overrides, rows, collapsed, hosts, params, format,
   plan, scheduled, showParams, showLimits, saving, loading, retry, error, failure, invalid, pending, savedId, submit, save } = useEditor()
-const preview = ref(false), skillBlocked = ref(false)
+const preview = ref(false)
+const selectedSkills = computed(() => def.value.capabilities.skills)
+const { items, loading: checking, error: skillError, issues, refresh } = useSkills(selectedSkills)
+const skills = computed(() => items.value?.filter(s => s.valid) ?? [])
+const missing = computed(() => environmentIssues(def.value.capabilities.environment, options.value?.environment))
+const blocked = computed(() => missing.value.size > 0 || (selectedSkills.value.length > 0 && (checking.value || !!skillError.value || !!issues.value.size)))
 const sections = ['基础信息', '采集说明', '字段获取', '任务参数', '执行配置', '执行限制', '定时计划']
 const active = ref(0), container = ref<HTMLElement>()
 function track() {
@@ -129,7 +135,8 @@ function setRule(path: string, event: Event) {
               <label class="task-check"><input v-model="def.capabilities.browser.enabled" type="checkbox" />启用浏览器</label>
               <label v-if="def.capabilities.browser.enabled">自动页面快照<select v-model="def.capabilities.browser.snapshotMode"><option>none</option><option>full</option></select></label>
             </div>
-            <SkillPicker v-model="def.capabilities.skills" v-model:blocked="skillBlocked" />
+            <CapabilityPicker v-model="def.capabilities.skills" :items="skills" :issues :loading="checking" :error="skillError" @refresh="refresh" />
+            <CapabilityPicker v-model="def.capabilities.environment" environment :items="options.environment ?? []" :issues="missing" />
           </section>
           <section>
             <button class="task-fold" :aria-expanded="showLimits" @click="showLimits = !showLimits">执行限制<small>{{ Object.keys(def.limits).length ? `已自定义 ${Object.keys(def.limits).length} 项` : '默认值' }}</small><ChevronDown /></button>
@@ -149,8 +156,8 @@ function setRule(path: string, event: Event) {
       <footer class="task-save">
         <p v-if="error" role="alert" class="mr-auto text-xs text-red-500">{{ error }} <RouterLink v-if="savedId" :to="{path:'/runs',query:{taskId:savedId}}" class="underline">查看执行记录</RouterLink></p>
         <Button variant="ghost" size="sm" :disabled="saving" @click="$router.push('/tasks')">取消</Button>
-        <Button variant="outline" size="sm" :disabled="saving || skillBlocked" @click="submit(false)">保存</Button>
-        <Button variant="secondary" size="sm" :disabled="saving || skillBlocked" @click="submit(true)"><Play />保存并执行</Button>
+        <Button variant="outline" size="sm" :disabled="saving || blocked" @click="submit(false)">保存</Button>
+        <Button variant="secondary" size="sm" :disabled="saving || blocked" @click="submit(true)"><Play />保存并执行</Button>
       </footer>
     </template>
   </div>

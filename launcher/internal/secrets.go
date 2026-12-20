@@ -28,6 +28,49 @@ func (r *reference) UnmarshalYAML(n *yaml.Node) error {
 	return nil
 }
 
+// Only worker.environment accepts literal values as well as references.
+type workerVariable struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Value       string `json:"value"`
+}
+
+func (v workerVariable) source() reference {
+	if m := refPattern.FindStringSubmatch(v.Value); m != nil {
+		return reference(m[1])
+	}
+	return ""
+}
+
+func (s *secrets) workerEnvironment(vars []workerVariable) ([]workerVariable, error) {
+	resolved := make([]workerVariable, 0, len(vars))
+	seen := make(map[string]bool)
+	for _, v := range vars {
+		field := "worker.environment: " + v.Name
+		if v.Name == "" || seen[v.Name] || strings.ContainsAny(v.Name, "=\x00") {
+			return nil, errors.New("worker.environment 需要唯一且可用于 NAME=value 的名称")
+		}
+		seen[v.Name] = true
+		if ref := v.source(); ref != "" {
+			value, err := s.resolve(field, ref, true)
+			if err != nil {
+				return nil, err
+			}
+			v.Value = value
+			if s.template {
+				v.Value = "template-only"
+			}
+		} else {
+			if strings.TrimSpace(v.Value) == "" || strings.ContainsAny(v.Value, "\r\n\x00") || strings.Contains(v.Value, "${") || strings.Contains(v.Value, "$(") {
+				return nil, fmt.Errorf("%s 需要非空单行值或完整的 ${NAME} 引用", field)
+			}
+			s.diagnostics = append(s.diagnostics, field+"：已配置")
+		}
+		resolved = append(resolved, v)
+	}
+	return resolved, nil
+}
+
 type secrets struct {
 	file        map[string]string
 	template    bool

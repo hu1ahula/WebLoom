@@ -33,9 +33,9 @@ Control Plane 维护[数据库迁移](../control-plane/backend/migrations/)。Da
 
 | 在哪里确定 | 内容 | 何时变化 |
 | --- | --- | --- |
-| `task_runs.task_snapshot` | `metadata` 中的 `taskId`、`runId`、`createdAt`，采集指令、参数、输出定义、浏览器选项、工具、思考深度与限制 | 入队时固定。修改 Task 不追溯更新已有 Run |
+| `task_runs.task_snapshot` | `metadata` 中的 `taskId`、`runId`、`createdAt`，采集指令、参数、输出定义、浏览器选项、工具、Skill 和自定义环境变量名称、思考深度与限制 | 入队时固定。修改 Task 不追溯更新已有 Run |
 | `task_runs.result` | 入队时先记录非敏感的模型 ID；收尾时合并执行结果 | 由平台更新，保留该次执行的模型选择 |
-| Docker 容器环境 | 选定模型的地址和凭证、按需提供的 CDP 地址、提交模式与 Kafka 参数 | 下发时按[当前运行配置](../control-plane/backend/internal/config.go)解析，不写入业务快照 |
+| Docker 容器环境 | 选定模型的地址和凭证、按需提供的 CDP 地址、提交模式与 Kafka 参数、[所选环境变量](./operations.md#worker-自定义环境变量)的实际值 | 下发时按[当前运行配置](../control-plane/backend/internal/config.go)解析，不写入业务快照 |
 
 因此，修改提交模式后，**尚未创建容器的排队任务**可能使用新模式。判断某次实际使用的模式，查看该 Run 的 `run.start` 或 `result.json` 中的 `sink`。
 

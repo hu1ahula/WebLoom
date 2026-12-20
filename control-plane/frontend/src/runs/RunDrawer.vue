@@ -11,7 +11,7 @@ import RunActions from './RunActions.vue'
 import StatusBadge from './StatusBadge.vue'
 import RunResources from './RunResources.vue'
 import RunRecords from './RunRecords.vue'
-import SkillTag from '@/skills/SkillTag.vue'
+import CapabilityTag from '@/components/CapabilityTag.vue'
 
 const props = defineProps<{ id: string }>()
 const emit = defineEmits<{ close: []; changed: [newId?: string] }>()
@@ -64,7 +64,11 @@ function changed(newId?: string) {
                   <div><dt>执行耗时</dt><dd>{{ duration(run, now) }}</dd></div>
                   <div><dt>Skills</dt><dd class="flex min-w-0 flex-wrap gap-1.5">
                     <span v-if="!run.taskSnapshot.capabilities?.skills?.length">—</span>
-                    <SkillTag v-for="name in run.taskSnapshot.capabilities?.skills" :key="name" :name />
+                    <CapabilityTag v-for="name in run.taskSnapshot.capabilities?.skills" :key="name" :name />
+                  </dd></div>
+                  <div><dt>环境变量</dt><dd class="flex min-w-0 flex-wrap gap-1.5">
+                    <span v-if="!run.taskSnapshot.capabilities?.environment?.length">—</span>
+                    <CapabilityTag v-for="name in run.taskSnapshot.capabilities?.environment" :key="name" environment :name />
                   </dd></div>
                   <div><dt>提交目标</dt><dd>{{ run.result.sink || sink || '—' }}</dd></div>
                   <div><dt>Worker 已提交</dt><dd>{{ count(records(run)) }} 条 · {{ count(run.result.batches ?? run.progress?.batches) }} 批</dd></div>

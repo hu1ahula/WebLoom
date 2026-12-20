@@ -142,9 +142,10 @@ type Config struct {
 	Browser struct {
 		EndpointEnv string `yaml:"endpointEnv"`
 	} `yaml:"browser"`
-	Models  []Model `yaml:"models"`
-	fileEnv map[string]string
-	unified bool
+	Environment []WorkerVariable `yaml:"environment"`
+	Models      []Model          `yaml:"models"`
+	fileEnv     map[string]string
+	unified     bool
 }
 
 // Keep .env local to this configuration. Never change the process environment
@@ -243,6 +244,9 @@ func LoadConfig(filename string) (Config, error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return Config{}, errors.New("无法读取配置文件同目录的 .env，请检查文件和权限")
 	}
+	if err := c.resolveEnvironment(data); err != nil {
+		return Config{}, err
+	}
 	// Standalone mode has no launcher. Never retain the administrator password as a Worker credential.
 	c.Auth.PasswordHash = ""
 	if c.Auth.IsEnabled() {
@@ -300,6 +304,9 @@ func (c Config) ValidateServer() error {
 	}
 	if host != "localhost" && !net.ParseIP(host).IsLoopback() {
 		return errors.New("开发模式仅允许本机监听，请将 server.listen 设为 127.0.0.1:8080 等回环地址")
+	}
+	if err := c.validateEnvironment(); err != nil {
+		return err
 	}
 	if err := c.Skills.Validate(); err != nil {
 		return err
