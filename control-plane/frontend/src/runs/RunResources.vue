@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, useNotice } from '@/i18n'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { Download } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -21,9 +22,9 @@ const unavailable = ref(false)
 const artifacts = shallowRef<Artifact[]>([])
 const loading = ref(false)
 const more = ref(false)
-const error = ref('')
+const error = useNotice()
 const downloading = ref('')
-const downloadError = ref('')
+const downloadError = useNotice()
 let current: AbortController | undefined
 const downloadRequest = new AbortController()
 async function load() {
@@ -52,7 +53,7 @@ async function load() {
       unavailable.value = true
       session.value = []
       more.value = false
-    } else error.value = message(e)
+    } else error.value = () => message(e)
   } finally { if (!signal.aborted) loading.value = false }
 }
 async function download(file: Artifact) {
@@ -66,7 +67,7 @@ async function download(file: Artifact) {
     link.download = file.name
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  } catch (e) { downloadError.value = message(e) }
+  } catch (e) { downloadError.value = () => message(e) }
   finally { downloading.value = '' }
 }
 watch([page, live], load, { immediate: true })
@@ -74,27 +75,27 @@ onUnmounted(() => { current?.abort(); downloadRequest.abort() })
 </script>
 
 <template>
-  <p v-if="error" class="run-note" role="alert">{{ error }} <Button variant="outline" size="sm" @click="load">重试</Button></p>
-  <p v-else-if="loading" class="run-note">加载中…</p>
+  <p v-if="error" class="run-note" role="alert">{{ error }} <Button variant="outline" size="sm" @click="load">{{ t('common.retry') }}</Button></p>
+  <p v-else-if="loading" class="run-note">{{ t('common.loading') }}</p>
   <template v-else>
     <template v-if="tab === 'artifacts'">
-      <p v-if="!artifacts.length" class="run-note">暂无可下载的产物</p>
+      <p v-if="!artifacts.length" class="run-note">{{ t('runs.noArtifacts') }}</p>
       <p v-if="downloadError" class="run-note" role="alert">{{ downloadError }}</p>
       <div v-for="file in artifacts" :key="file.name" class="run-item flex items-center gap-2">
         <span class="mr-auto truncate" :title="file.name">{{ file.name }}</span>
         <span class="text-xs text-muted-foreground">{{ count(file.size) }} B</span>
-        <Button variant="ghost" size="icon-sm" :aria-label="`下载 ${file.name}`" :disabled="!!downloading" @click="download(file)"><Download /></Button>
+        <Button variant="ghost" size="icon-sm" :aria-label="t('data.downloadAs', { format: file.name })" :disabled="!!downloading" @click="download(file)"><Download /></Button>
       </div>
     </template>
     <template v-else>
       <template v-if="tab === 'events'">
-        <p v-if="run.progress?.missing" class="mb-3 text-sm text-primary">检测到 {{ run.progress.missing }} 个缺失的事件序号</p>
+        <p v-if="run.progress?.missing" class="mb-3 text-sm text-primary">{{ t('runs.missing', { count: run.progress.missing }) }}</p>
         <EventTimeline :events="live ? events : history" :live="live" />
       </template>
       <RunConversation v-else :run="run" :live="live" :events="events" :messages="session" :page="page" :unavailable="unavailable" />
       <div v-if="!live && (more || page > 1)" class="flex items-center justify-center gap-3 text-sm">
-        <Button size="sm" variant="outline" :disabled="page === 1" @click="page--">上一页</Button>{{ page }}
-        <Button size="sm" variant="outline" :disabled="!more" @click="page++">下一页</Button>
+        <Button size="sm" variant="outline" :disabled="page === 1" @click="page--">{{ t('common.previous') }}</Button>{{ page }}
+        <Button size="sm" variant="outline" :disabled="!more" @click="page++">{{ t('common.next') }}</Button>
       </div>
     </template>
   </template>

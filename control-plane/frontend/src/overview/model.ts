@@ -1,4 +1,7 @@
-export const ranges = { today: '今天', yesterday: '昨天', '7d': '近 7 天', '30d': '近 30 天', custom: '自定义' }
+import { t } from '@/i18n'
+import { count, money } from '@/i18n/format'
+export { compact, count, platformTime as stamp } from '@/i18n/format'
+export const ranges = { today: 'common.today', yesterday: 'common.yesterday', '7d': 'common.week', '30d': 'common.month', custom: 'common.custom' }
 export type Range = keyof typeof ranges
 export interface Measure { total: number | null; known: number; missing: number }
 export interface Live {
@@ -17,20 +20,16 @@ export interface Stats {
   models: { name: string; tokens: Measure }[]
 }
 
-export const count = (v: number | null) => v == null ? '—' : v.toLocaleString('en-US')
-export const compact = (v: number | null) => v == null || v < 10000 ? count(v) :
-  v.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 2 })
-export const usd = (v: number | null) => v == null ? '—' : v > 0 && v < 0.000001 ? '< $0.000001' :
-  '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: v < 0.01 ? 6 : v < 1 ? 4 : 2 })
-export const amountNote = (v: Measure) => v.missing ? `${v.known ? '部分统计 · ' : ''}${count(v.missing)} 次未知` : ''
-export const stamp = (value: string) => value.slice(0, 16).replace('T', ' ')
+export const usd = (v: number | null) => v == null ? '—' : v > 0 && v < 0.000001 ? `< ${money(0.000001, 'USD', 2, 6)}` :
+  money(v, 'USD', 2, v < 0.01 ? 6 : v < 1 ? 4 : 2)
+export const amountNote = (v: Measure) => v.missing ? t(v.known ? 'overview.partial' : 'overview.missing', { count: count(v.missing) }) : ''
 
 export function modelBars(items: Stats['models'], total: number | null) {
   if (!total) return []
-  const bars = items.flatMap(({ name, tokens }) => tokens.total ? [{ name: name || '未知模型', value: tokens.total }] : [])
+  const bars = items.flatMap(({ name, tokens }) => tokens.total ? [{ name: name || t('overview.unknownModel'), value: tokens.total }] : [])
   if (bars.length > 5) {
     const rest = bars.splice(5)
-    bars.push({ name: '其他', value: rest.reduce((sum, bar) => sum + bar.value, 0) })
+    bars.push({ name: t('overview.other'), value: rest.reduce((sum, bar) => sum + bar.value, 0) })
   }
   return bars.map(bar => ({ ...bar, percent: bar.value * 100 / total }))
 }

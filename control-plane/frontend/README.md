@@ -26,7 +26,7 @@ npm.cmd run dev
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm.cmd run check` | TypeScript 和 Vue 类型检查 |
+| `npm.cmd run check` | 中英文翻译完整性检查、TypeScript 和 Vue 类型检查 |
 | `npm.cmd run build` | 类型检查并构建到 `dist/` |
 | `npm.cmd run preview` | 预览构建结果 |
 | `npm.cmd test` | 构建并在 `127.0.0.1:5186` 临时预览，通过 Playwright 和本机无头 Chrome 拦截 API，无需启动后端或提供真实凭证 |
@@ -34,6 +34,14 @@ npm.cmd run dev
 ## 代码入口
 
 [页面与交互设计](./pages.md)集中说明首次采集、任务配置、执行控制与数据导出。前后端调用关系见[项目结构](../project-structure.md)。
+
+### 界面国际化
+
+[Vue I18n 入口](./src/i18n/index.ts)使用 Composition API。简体中文和英文[翻译资源](./src/i18n/locales/)按语言、模块分组。公共操作放在 `common.json`，模块内使用英文 camelCase 键，整句用 `{name}` 等命名参数插值。新增文案时同步维护两种语言，在模板、计算属性或 `useNotice()` 回调中翻译，避免把译文用作业务标识。
+
+[检查脚本](./scripts/check-i18n.mjs)随 `npm run check` 执行，核对文件、递归键、类型、空值和参数；缺失或不一致会阻止构建。运行时缺失的文案回退到另一种语言，两种都缺失时显示键名，开发环境输出警告。
+
+[本地化格式](./src/i18n/format.ts)使用 `Intl`。概览保留调度时区的时间，任务计划使用配置时区，其他时间沿用原显示时区。仅调整展示，保留请求参数、币种、业务数字精度和导出内容。
 
 - [应用入口与路由](./src/main.ts) · [导航定义](./src/navigation.ts) · [工作台布局](./src/App.vue)
 - [登录页](./src/views/LoginPage.vue) · [会话状态](./src/stores/auth.ts) · [路由与登录跳转](./src/main.ts)

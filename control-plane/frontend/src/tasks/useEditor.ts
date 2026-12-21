@@ -1,3 +1,4 @@
+import { t, useNotice } from '@/i18n'
 import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { stringify } from 'lossless-json'
@@ -20,7 +21,7 @@ export function useEditor() {
   const hosts = ref(''), params = ref('{}'), plan = ref(decode(null)), scheduled = ref(false)
   const cron = computed(() => scheduled.value ? encode(plan.value) : null)
   const showParams = ref(false), showLimits = ref(false)
-  const saving = ref(false), loading = ref(true), retry = ref(0), error = ref(''), failure = ref(''), invalid = ref('')
+  const saving = ref(false), loading = ref(true), retry = ref(0), error = useNotice(), failure = useNotice(), invalid = ref('')
   const pending = shallowRef<Input>(), initial = ref(''), savedId = ref('')
   const snapshot = () => JSON.stringify([draft.value, overrides.value, params.value, hosts.value, cron.value])
   const dirty = computed(() => !!initial.value && initial.value !== snapshot())
@@ -39,7 +40,7 @@ export function useEditor() {
       dataset.value = ds
       const input = emptyTask()
       if (task) {
-        input.name = editId.value ? task.name : `${task.name.slice(0,195)} 副本`
+        input.name = editId.value ? task.name : t('common.duplicate', { name: task.name.slice(0,195) })
         input.priority = task.priority
         input.datasetId = task.datasetId
         input.cron = task.cron
@@ -57,13 +58,13 @@ export function useEditor() {
       plan.value = decode(input.cron)
       scheduled.value = input.cron !== null
       initial.value = snapshot()
-    } catch (e) { if (!signal.aborted) failure.value = message(e) }
+    } catch (e) { if (!signal.aborted) failure.value = () => message(e) }
     finally { if (!signal.aborted) loading.value = false }
   }, { immediate: true })
 
   function selectDataset(choice?: Choice) {
     if (!choice?.jsonSchema || !choice.name || choice.id === dataset.value?.id) return
-    if (dataset.value && !window.confirm('更换数据集后，仅保留路径和类型相同的自定义获取方式。确定更换吗？')) return
+    if (dataset.value && !window.confirm(t('tasks.switchDataset'))) return
     const types = new Map(list.value.map(f => [f.path, f.type]))
     dataset.value = { id: choice.id, name: choice.name, jsonSchema: choice.jsonSchema }
     draft.value.datasetId = choice.id
@@ -75,7 +76,7 @@ export function useEditor() {
     collapsed.value.clear()
     invalid.value = error.value = ''
   }
-  function fail(key: string, text: string): undefined {
+  function fail(key: string, text: string | (() => string)): undefined {
     invalid.value = key
     error.value = text
     if (key === 'parameters') showParams.value = true
@@ -87,40 +88,40 @@ export function useEditor() {
   }
   function format() {
     try { params.value = pretty(parameters(params.value)); error.value = invalid.value = '' }
-    catch { fail('parameters', '任务参数必须是有效的 JSON 对象') }
+    catch { fail('parameters', () => t('tasks.invalidParams')) }
   }
   function validate(): Input | undefined {
     error.value = invalid.value = ''
     const input = draft.value, d = def.value, i = instruction.value
-    if (!input.name.trim()) return fail('name', '请填写任务名称')
-    if (!dataset.value) return fail('dataset', '请选择目标数据集')
-    if (!Number.isInteger(input.priority) || input.priority < -2147483648 || input.priority > 2147483647) return fail('priority','优先级应为 32 位整数')
+    if (!input.name.trim()) return fail('name', () => t('tasks.nameRequired'))
+    if (!dataset.value) return fail('dataset', () => t('tasks.selectDataset'))
+    if (!Number.isInteger(input.priority) || input.priority < -2147483648 || input.priority > 2147483647) return fail('priority',() => t('tasks.invalidPriority'))
     const allowedHosts = [...new Set(hosts.value.toLowerCase().split(/[\s,，、]+/).filter(Boolean))]
     const entryURLs = i.entryURLs.map(v => v.trim())
-    if (d.capabilities.browser.enabled && !entryURLs.some(Boolean)) return fail('url0', '启用浏览器时至少填写一个入口地址')
+    if (d.capabilities.browser.enabled && !entryURLs.some(Boolean)) return fail('url0', () => t('tasks.noUrl'))
     for (const [index, entry] of entryURLs.entries()) {
       if (!entry) continue
       try {
         const u = new URL(entry)
         if (!/^https?:\/\//i.test(entry) || u.username || u.password) throw Error()
-        if (allowedHosts.length && !allowedHosts.includes(u.hostname)) return fail(`url${index}`, '入口地址超出允许访问域名')
-      } catch { return fail(`url${index}`, '请填写不含凭证的 HTTP(S) 入口地址') }
+        if (allowedHosts.length && !allowedHosts.includes(u.hostname)) return fail(`url${index}`, () => t('tasks.domainError'))
+      } catch { return fail(`url${index}`, () => t('tasks.badUrl')) }
     }
     for (const key of Object.keys(instructions) as (keyof typeof instructions)[]) {
-      if (!i[key]?.trim()) return fail(key, `请填写${instructions[key][0]}`)
+      if (!i[key]?.trim()) return fail(key, () => t('tasks.required', { field: t(instructions[key][0]) }))
     }
     const missing = resolved.value.missing
     if (missing) {
       for (const p of missing.parents) collapsed.value.delete(p)
-      return fail(`rule:${missing.path}`, `请填写 ${missing.path} 的获取方式或上级说明`)
+      return fail(`rule:${missing.path}`, () => t('tasks.missingRule', { path: missing.path }))
     }
     let values: Record<string, unknown>
-    try { values = parameters(params.value) } catch { return fail('parameters', '任务参数必须是有效的 JSON 对象') }
-    if (!options.value?.models.some(m => m.id === d.model.id)) return fail('model', '请选择已配置的模型')
+    try { values = parameters(params.value) } catch { return fail('parameters', () => t('tasks.invalidParams')) }
+    if (!options.value?.models.some(m => m.id === d.model.id)) return fail('model', () => t('tasks.noModel'))
     const invalidLimit = document.querySelector<HTMLInputElement>('.task-limits input:invalid')
-    if (invalidLimit) { showLimits.value = true; return fail(invalidLimit.name, '执行限制须为指定范围内的非负整数') }
+    if (invalidLimit) { showLimits.value = true; return fail(invalidLimit.name, () => t('tasks.invalidLimit')) }
     if (scheduled.value && (!cron.value || cron.value.split(/\s+/).length !== 5 || document.querySelector('.task-plan input:invalid'))) {
-      return fail('cron', '请检查执行时间或五段 Cron 表达式')
+      return fail('cron', () => t('tasks.invalidCron'))
     }
     return { ...input, name: input.name.trim(), cron: cron.value, definition: { ...d,
       instruction: { ...i, entryURLs: entryURLs.filter(Boolean), allowedHosts },
@@ -148,18 +149,18 @@ export function useEditor() {
       if (execute) {
         try { runId = (await enqueue(saved.id)).runId }
         catch (e) {
-          error.value = `任务已保存，未确认入队：${message(e)}。请先核对执行历史。`
+          error.value = () => t('tasks.enqueueUnknown', { error: message(e) })
           return
         }
       }
       saving.value = false
       await router.replace({ path: '/tasks', query: { runId } })
     } catch (e) {
-      error.value = message(e)
+      error.value = () => message(e)
       if (error.value.includes('Cron')) fail('cron', error.value)
     } finally { saving.value = false }
   }
-  const leave = () => !saving.value && (!dirty.value || window.confirm('更改尚未保存，确定离开吗？'))
+  const leave = () => !saving.value && (!dirty.value || window.confirm(t('common.leave')))
   onBeforeRouteLeave(leave)
   onBeforeRouteUpdate(leave)
   function warn(e: BeforeUnloadEvent) { if (dirty.value || saving.value) { e.preventDefault(); e.returnValue = true } }

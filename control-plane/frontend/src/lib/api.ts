@@ -1,5 +1,8 @@
+import { t, type Notice } from '@/i18n'
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) { super(message) }
+  constructor(readonly detail: Notice, readonly status: number) {
+    super(typeof detail === 'function' ? detail() : detail)
+  }
 }
 
 export async function request(path: string, options: RequestInit = {}) {
@@ -14,14 +17,16 @@ export async function request(path: string, options: RequestInit = {}) {
       ...options, headers, signal: AbortSignal.any(signals), redirect: 'error', cache: 'no-store', mode: 'same-origin',
     })
   } catch {
-    throw new ApiError(options.method ? '操作结果未知，请刷新确认后再试' : '连接失败，请检查后端服务和网络', 0)
+    const key = options.method ? 'common.unknownResult' : 'common.network'
+    throw new ApiError(() => t(key), 0)
   }
   if (!response.ok) {
     if (response.status === 401 && !path.startsWith('auth/') && !options.signal?.aborted) {
       window.dispatchEvent(new Event('webloom:unauthorized'))
     }
     const body = await response.json().catch(() => null)
-    throw new ApiError(body?.error || `请求失败（HTTP ${response.status}），请检查后端服务`, response.status)
+    const { status } = response
+    throw new ApiError(body?.error || (() => t('common.http', { status })), status)
   }
   return response
 }
@@ -29,11 +34,12 @@ export async function request(path: string, options: RequestInit = {}) {
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await request(path, options)
   if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new ApiError('未收到 API 数据，请检查 /api 代理配置', response.status)
+    throw new ApiError(() => t('common.noResponse'), response.status)
   }
   return response.json()
 }
 
 export function message(error: unknown) {
-  return error instanceof ApiError ? error.message : '读取数据失败，请重试'
+  if (!(error instanceof ApiError)) return t('common.readError')
+  return typeof error.detail === 'function' ? error.detail() : error.detail
 }

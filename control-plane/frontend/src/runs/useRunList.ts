@@ -1,3 +1,4 @@
+import { useNotice } from '@/i18n'
 import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, message } from '@/lib/api'
@@ -24,7 +25,7 @@ export function useRunList() {
   const rows = shallowRef<RunRow[]>([])
   const total = ref(0)
   const loading = ref(false)
-  const error = ref('')
+  const error = useNotice()
   const auto = ref(true)
   const now = ref(Date.now())
   const updated = ref('')
@@ -76,9 +77,9 @@ export function useRunList() {
       rows.value = data
       total.value = data[0]?.totalCount ?? 0
       error.value = ''
-      updated.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
+      updated.value = new Date().toISOString()
     } catch (e) {
-      if (!signal.aborted) error.value = message(e)
+      if (!signal.aborted) error.value = () => message(e)
     } finally {
       if (!signal.aborted) {
         loading.value = false

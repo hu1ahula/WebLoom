@@ -1,0 +1,16 @@
+{
+  "confirmSignOut": "Sign out and discard unsaved changes?",
+  "signOut": "Sign out",
+  "checkFailed": "Could not verify your session: {error}",
+  "logoutFailed": "Could not sign out. Please try again.",
+  "crypto": "Sign-in requires Web Crypto. Use a supported browser over HTTPS or localhost.",
+  "unconfirmed": "Sign-in could not be verified. Check your browser cookies and server connection.",
+  "welcome": "Welcome back",
+  "username": "Username",
+  "password": "Password",
+  "hide": "Hide password",
+  "show": "Show password",
+  "busy": "Signing in…",
+  "signIn": "Sign in",
+  "reconnect": "Reconnect"
+}

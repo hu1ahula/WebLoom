@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, useNotice } from '@/i18n'
 import { ref, watch } from 'vue'
 import { PopoverRoot, PopoverTrigger, PopoverContent, PopoverPortal } from 'reka-ui'
 import { Check, ChevronDown, Database, Search } from '@lucide/vue'
@@ -8,7 +9,7 @@ import { choiceName, type Choice } from './model'
 const props = defineProps<{ label: string; path: string; selected?: Choice; taskId?: string; dataset?: boolean }>()
 const emit = defineEmits<{ choose: [v?: Choice] }>()
 const open = ref(false), loading = ref(false), more = ref(false)
-const search = ref(''), error = ref('')
+const search = ref(''), error = useNotice()
 const rows = ref<Choice[]>([])
 const limit = 30
 function pick(item?: Choice) {
@@ -30,7 +31,7 @@ watch([open, search, offset, () => props.path, () => props.taskId], (_, __, clea
       if (ctrl.signal.aborted) return
       rows.value.push(...data.slice(0, limit))
       more.value = data.length > limit
-    } catch (e) { if (!ctrl.signal.aborted) error.value = message(e) }
+    } catch (e) { if (!ctrl.signal.aborted) error.value = () => message(e) }
     finally { if (!ctrl.signal.aborted) loading.value = false }
   }, search.value && !offset.value ? 220 : 0)
   cleanup(() => { clearTimeout(timer); ctrl.abort() })
@@ -44,12 +45,12 @@ watch([open, search, offset, () => props.path, () => props.taskId], (_, __, clea
     </PopoverTrigger>
     <PopoverPortal>
       <PopoverContent class="data-panel data-picker" :aria-label="label" align="start" :side-offset="6" :collision-padding="12">
-        <label class="data-search"><Search /><input v-model="search" :placeholder="label === '全部执行' ? '搜索执行 ID' : '搜索名称'" :aria-label="`搜索${label}`" maxlength="200"/></label>
+        <label class="data-search"><Search /><input v-model="search" :placeholder="path.endsWith('/runs') ? t('data.searchRun') : t('common.searchName')" :aria-label="t('data.search', { label })" maxlength="200"/></label>
         <div class="pick-results">
           <button v-if="!dataset" @click="pick()">{{ label }}<Check v-if="!selected" /></button>
           <button v-for="item in rows" :key="item.id" :title="item.id" @click="pick(item)"><span>{{ choiceName(item) }}</span><Check v-if="item.id === selected?.id" /></button>
-          <p v-if="loading">加载中…</p><p v-else-if="error" role="alert">{{ error }}</p>
-          <button v-else-if="more" @click="offset += limit">加载更多</button><p v-else-if="!rows.length">暂无匹配项</p>
+          <p v-if="loading">{{ t('common.loading') }}</p><p v-else-if="error" role="alert">{{ error }}</p>
+          <button v-else-if="more" @click="offset += limit">{{ t('common.loadMore') }}</button><p v-else-if="!rows.length">{{ t('common.noMatches') }}</p>
         </div>
       </PopoverContent>
     </PopoverPortal>

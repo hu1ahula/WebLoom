@@ -2,6 +2,7 @@ import { createApp, watch, watchEffect } from 'vue'
 import { createPinia } from 'pinia'
 import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
+import { browserLocale, i18n, locale, t } from './i18n'
 import { pages, type Page } from './navigation'
 import { persistWorkspace, useWorkspace } from './stores/workspace'
 import { useAuth } from './stores/auth'
@@ -27,6 +28,11 @@ const app = createApp(App)
 app.use(createPinia())
 const workspace = useWorkspace()
 persistWorkspace(workspace)
+app.use(i18n)
+watchEffect(() => {
+  locale.value = workspace.locale ?? browserLocale
+  document.documentElement.lang = locale.value
+})
 watchEffect(() => document.documentElement.classList.toggle('dark', workspace.dark))
 
 const router = createRouter({
@@ -72,9 +78,8 @@ window.addEventListener('webloom:unauthorized', auth.invalidate)
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && auth.session?.enabled && !auth.busy) void auth.check()
 })
-router.afterEach((to, _from, failure) => {
-  if (failure) return
-  document.title = `${to.meta.page?.title ?? '登录'} · WebLoom`
+watchEffect(() => {
+  document.title = `${t(router.currentRoute.value.meta.page?.title ?? 'login.signIn')} · WebLoom`
 })
 app.use(router)
 router.isReady().then(() => app.mount('#app'))

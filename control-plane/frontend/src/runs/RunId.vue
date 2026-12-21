@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '@/i18n'
 import { ref } from 'vue'
 import { Copy, Check } from '@lucide/vue'
 import { shortId } from './model'
@@ -9,11 +10,11 @@ async function copy() {
     await navigator.clipboard.writeText(props.id)
     copied.value = true
     setTimeout(() => copied.value = false, 1400)
-  } catch { window.prompt(`请复制${props.label ?? ' Run ID'}`, props.id) }
+  } catch { window.prompt(t('runs.copyPromptId', { label: props.label ?? ' Run ID' }), props.id) }
 }
 </script>
 <template>
-  <button class="run-id inline-flex min-w-0 max-w-full items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground" :title="copied ? '已复制' : id" :aria-label="label ? `复制${label}` : '复制 Run ID'" @click.stop="copy">
+  <button class="run-id inline-flex min-w-0 max-w-full items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground" :title="copied ? t('common.copied') : id" :aria-label="label ? t('runs.copyId', { label }) : t('runs.copyRun')" @click.stop="copy">
     <span v-if="full" class="break-all text-left font-mono">{{ id }}</span>
     <template v-else>
       <span class="short-id truncate font-mono">{{ shortId(id) }}</span>

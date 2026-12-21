@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { StreamLanguage, type LanguageSupport } from '@codemirror/language'
 import { entry } from './api'
 
@@ -22,5 +23,5 @@ export function language(path: string): { title: string; load?: Loader } {
   } }
   const ext = path.split('.').pop()!.toLowerCase()
   const config = languages[aliases.get(ext) ?? ext]
-  return Array.isArray(config) ? { title: config[0], load: config[1] } : { title: '纯文本' }
+  return Array.isArray(config) ? { title: config[0], load: config[1] } : { title: t('skills.plain') }
 }

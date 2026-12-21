@@ -1,3 +1,5 @@
+import { locale, t } from '@/i18n'
+export { relative } from '@/i18n/format'
 import { isLosslessNumber, parse, stringify } from 'lossless-json'
 import { api, ApiError, request } from '@/lib/api'
 import type { Run } from '@/runs/model'
@@ -5,15 +7,15 @@ import type { Run } from '@/runs/model'
 export type NamedOption = { name: string; description: string }
 export type Options = { models: { id: string }[]; environment: NamedOption[]; scheduler: { cronEnabled: boolean; timezone: string } }
 export const instructions = {
-  goal: ['采集目标', '例如：采集在售笔记本电脑的商品信息'],
-  scope: ['采集范围', '仅采集笔记本电脑分类，排除配件和二手商品'],
-  strategy: ['采集策略', '遍历列表分页，进入商品详情页读取规格参数'],
-  completionCriteria: ['完成条件', '处理完全部分页或达到记录上限时结束'],
+  goal: ['tasks.goal', 'tasks.goalHint'],
+  scope: ['tasks.scope', 'tasks.scopeHint'],
+  strategy: ['tasks.strategy', 'tasks.strategyHint'],
+  completionCriteria: ['tasks.completion', 'tasks.completionHint'],
 } as const
 export const limits = {
-  timeoutSeconds: ['执行时间（秒）', 300, 86400], maxRecords: ['采集记录数', 100, 100000],
-  maxTurns: ['模型调用轮数', 30, Number.MAX_SAFE_INTEGER], maxTokens: ['Token 数量', 250000, Number.MAX_SAFE_INTEGER],
-  maxFiles: ['文件数量', 50, Number.MAX_SAFE_INTEGER], maxFileSizeMB: ['单个文件大小（MB）', 5, 100],
+  timeoutSeconds: ['tasks.limit.time', 300, 86400], maxRecords: ['tasks.limit.records', 100, 100000],
+  maxTurns: ['tasks.limit.turns', 30, Number.MAX_SAFE_INTEGER], maxTokens: ['tasks.limit.tokens', 250000, Number.MAX_SAFE_INTEGER],
+  maxFiles: ['tasks.limit.files', 50, Number.MAX_SAFE_INTEGER], maxFileSizeMB: ['tasks.limit.fileSize', 5, 100],
 } as const
 export const limitKeys = Object.keys(limits) as (keyof typeof limits)[]
 export type Rules = Record<string, string>
@@ -32,7 +34,7 @@ export interface TaskRow extends Task {
 }
 export function environmentIssues(names: string[], items: NamedOption[] = []) {
   const available = new Set(items.map(item => item.name))
-  return new Map(names.filter(name => !available.has(name)).map(name => [name, '环境变量已不存在，请移除或重新配置']))
+  return new Map(names.filter(name => !available.has(name)).map(name => [name, t('tasks.variableGone')]))
 }
 
 export function emptyTask(): Input {
@@ -43,7 +45,7 @@ export function emptyTask(): Input {
   } }
 }
 export async function getTask(id: string, signal: AbortSignal) {
-  if (!/^[a-f\d-]{36}$/i.test(id)) throw new ApiError('任务 ID 无效', 400)
+  if (!/^[a-f\d-]{36}$/i.test(id)) throw new ApiError(() => t('tasks.invalidId'), 400)
   const response = await request(`tasks/${id}`, { signal })
   const text = await response.text()
   const task = JSON.parse(text) as Task
@@ -55,7 +57,7 @@ export async function getTask(id: string, signal: AbortSignal) {
 }
 export function parameters(text: string) {
   const value = parse(text)
-  if (!value || typeof value !== 'object' || isLosslessNumber(value) || Array.isArray(value)) throw Error('需要 JSON 对象')
+  if (!value || typeof value !== 'object' || isLosslessNumber(value) || Array.isArray(value)) throw Error(t('tasks.objectExpected'))
   return value as Record<string, unknown>
 }
 export const pretty = (value: unknown) => stringify(value, null, 2) ?? '{}'
@@ -65,16 +67,8 @@ export function domain(task: Task) {
   if (first) { try { return new URL(first).hostname } catch { return '' } }
   return ''
 }
-export function relative(value: string, now: number) {
-  const minutes = Math.floor((now - Date.parse(value)) / 60000)
-  if (minutes < 1) return '刚刚'
-  if (minutes < 60) return `${minutes} 分钟前`
-  if (minutes < 1440) return `${Math.floor(minutes / 60)} 小时前`
-  return `${Math.floor(minutes / 1440)} 天前`
-}
 export function nextTime(value: string | null, zone?: string) {
   if (!value) return '—'
-  const opts = { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false } as const
-  try { return new Date(value).toLocaleString('zh-CN', opts).replaceAll('/', '-') }
+  try { return new Date(value).toLocaleString(locale.value, { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' }) }
   catch { return value }
 }

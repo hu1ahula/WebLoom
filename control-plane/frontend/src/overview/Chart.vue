@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { locale, t } from '@/i18n'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { init, use, type ECharts } from 'echarts/core'
 import { LineChart, BarChart } from 'echarts/charts'
@@ -18,8 +19,8 @@ const observer = new ResizeObserver(() => chart?.resize())
 function describe(index: number) {
   const point = props.stats.series[index]
   if (!point) return ''
-  const time = props.stats.grain === 'hour' ? `${stamp(point.at)} ${point.at.slice(19)}` : point.at.slice(0, 10)
-  const value = props.kind === 'records' ? `已入库  ${count(point.records)} 条` :
+  const time = props.stats.grain === 'hour' ? `${stamp(point.at)} ${point.at.slice(19)}` : stamp(point.at, 'day')
+  const value = props.kind === 'records' ? t('overview.stored', { count: count(point.records) }) :
     `Token  ${count(point.tokens.total)}  ${amountNote(point.tokens)}`
   return `${time}\n${value}`
 }
@@ -29,7 +30,7 @@ function draw() {
   const { series, grain } = props.stats
   const dark = workspace.dark
   const color = dark ? '#bbb2a9' : '#736f69'
-  const labels = series.map(({ at }) => grain === 'hour' ? at.slice(11, 16) : at.slice(5, 10).replace('-', '/'))
+  const labels = series.map(({ at }) => stamp(at, grain === 'hour' ? 'hour' : 'axis'))
   chart?.setOption({
     animation: false,
     textStyle: { fontFamily: 'Inter, Microsoft YaHei, sans-serif' },
@@ -66,7 +67,7 @@ function blur() {
   focus.value = -1
   chart?.dispatchAction({ type: 'hideTip' })
 }
-watch([() => props.stats, () => props.kind, () => workspace.dark], draw)
+watch([() => props.stats, () => props.kind, () => workspace.dark, locale], draw)
 onMounted(() => {
   chart = init(root.value!, undefined, { renderer: 'svg' })
   draw()
@@ -76,7 +77,7 @@ onUnmounted(() => { observer.disconnect(); chart?.dispose() })
 </script>
 
 <template>
-  <div ref="root" class="plot" tabindex="0" :aria-label="`${kind === 'records' ? '采集数据' : 'Token 消耗'}趋势，使用左右方向键查看数据`"
+  <div ref="root" class="plot" tabindex="0" :aria-label="t('overview.trendHelp', { metric: kind === 'records' ? t('data.records') : t('overview.tokens') })"
     @keydown.left.prevent="step(-1)" @keydown.right.prevent="step(1)" @blur="blur" />
   <span v-if="focus >= 0" class="sr-only" aria-live="polite">{{ describe(focus) }}</span>
 </template>

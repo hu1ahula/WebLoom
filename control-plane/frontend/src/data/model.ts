@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { stringify, isLosslessNumber } from 'lossless-json'
 import { keys, type Schema } from '@/datasets/model'
 import { dateTime, shortId } from '@/runs/model'
@@ -7,8 +8,8 @@ export type Dataset = { id: string; name: string; jsonSchema: Schema }
 export type Choice = { id: string; name?: string; createdAt?: string; jsonSchema?: Schema }
 export type Row = { data: Record<string, unknown>; submittedAt: string }
 export type Column = Field & { visible: boolean; width?: number }
-export const stamp: Field = { name: '__submittedAt', type: 'time', description: '提交时间' }
-export const title = (f: Field) => f.name === stamp.name ? stamp.description : f.label || f.name
+export const stamp: Field = { name: '__submittedAt', type: 'time', description: '' }
+export const title = (f: Field) => f.name === stamp.name ? t('data.submittedAt') : f.label || f.name
 export const numberField = (f: Field) => ['integer', 'number'].includes(f.type)
 export const choiceName = (v: Choice) => v.name || (v.createdAt ? `${dateTime(v.createdAt)} · ${shortId(v.id)}` : shortId(v.id))
 export function defaults(ds: Pick<Dataset, 'jsonSchema'>): Column[] {
@@ -44,13 +45,13 @@ export function cell(row: Row, key: string) {
 export const nested = (v: unknown): v is Record<string, unknown> | unknown[] => v !== null && typeof v === 'object' && !isLosslessNumber(v)
 export function text(v: unknown): string {
   if (v == null || v === '') return '—'
-  if (typeof v === 'boolean') return v ? '是' : '否'
+  if (typeof v === 'boolean') return v ? t('common.yes') : t('common.no')
   if (Array.isArray(v)) {
     if (!v.length) return '[]'
-    if (nested(v[0])) return `[ ${v.length} 项 ]`
-    return v.slice(0, 2).map(text).join('、') + (v.length > 2 ? ` … (${v.length})` : '')
+    if (nested(v[0])) return t('data.items', { count: v.length })
+    return v.slice(0, 2).map(text).join(t('common.separator')) + (v.length > 2 ? ` … (${v.length})` : '')
   }
-  if (nested(v)) return `{ ${Object.keys(v).length} 个字段 }`
+  if (nested(v)) return t('data.fields', { count: Object.keys(v).length })
   return String(v)
 }
 export function link(v: unknown) {

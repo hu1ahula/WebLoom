@@ -1,13 +1,15 @@
+import { money } from '@/i18n/format'
+export { count, dateTime } from '@/i18n/format'
 import type { Schema } from '@/datasets/model'
 
 export const statuses = {
-  queued: '排队中', starting: '启动中', running: '运行中', cancelling: '取消中',
-  completed: '已完成', failed: '失败', cancelled: '已取消', timeout: '超时',
+  queued: 'runs.queued', starting: 'runs.starting', running: 'runs.running', cancelling: 'runs.cancelling',
+  completed: 'runs.completed', failed: 'runs.failed', cancelled: 'runs.cancelled', timeout: 'runs.timeout',
 } as const
-export const triggers = { manual: '手动', scheduled: '定时', api: 'API' } as const
+export const triggers = { manual: 'runs.manual', scheduled: 'runs.scheduled', api: 'runs.api' } as const
 export type Status = keyof typeof statuses
 export type Action = 'cancel' | 'rerun' | 'priority'
-export const actions = { cancel: '取消执行', rerun: '重新执行', priority: '调整优先级' } as const
+export const actions = { cancel: 'runs.cancel', rerun: 'runs.rerun', priority: 'runs.priority' } as const
 
 interface Cost { total: number | null; currency: string; source: string }
 interface Metrics { model?: string; cost?: Cost; turns?: number; records?: number; batches?: number; files?: number }
@@ -43,20 +45,14 @@ export interface WorkerEvent {
 
 export const active = (status: Status) => ['queued', 'starting', 'running', 'cancelling'].includes(status)
 export const shortId = (id: string) => `${id.slice(0, 8)}…${id.slice(-6)}`
-export const count = (n?: number | null) => n == null ? '—' : n.toLocaleString('zh-CN')
 export const records = (r: Run) => r.result.records ?? r.progress?.records
 export const tokens = (r: Run) => r.result.usage?.totalTokens ?? r.result.tokens ?? r.progress?.tokens
 export function cost(r: Run) {
   const v = r.result.cost ?? r.progress?.cost
   if (v?.total == null) return '—'
-  return `${v.currency === 'USD' ? '$' : v.currency + ' '}${v.total.toLocaleString('en-US', { maximumFractionDigits: 8 })}`
+  return money(v.total, v.currency)
 }
 const pad = (n: number) => String(n).padStart(2, '0')
-export function dateTime(value: string | null) {
-  if (!value) return '—'
-  const d = new Date(value)
-  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
-}
 export function duration(r: Run, now: number) {
   if (!r.startedAt) return '—'
   const seconds = Math.max(0, Math.floor(((r.finishedAt ? Date.parse(r.finishedAt) : now) - Date.parse(r.startedAt)) / 1000))

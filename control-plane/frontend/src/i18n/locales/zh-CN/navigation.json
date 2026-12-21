@@ -1,0 +1,18 @@
+{
+  "overview": "概览",
+  "collection": "采集管理",
+  "tasks": "采集任务",
+  "runs": "执行记录",
+  "management": "数据管理",
+  "datasets": "数据集",
+  "data": "数据查看",
+  "capabilities": "能力管理",
+  "skills": "Skills",
+  "open": "打开导航",
+  "workspace": "工作台导航",
+  "close": "关闭导航",
+  "expand": "展开侧栏",
+  "collapse": "收起侧栏",
+  "home": "WebLoom 首页",
+  "main": "主导航"
+}

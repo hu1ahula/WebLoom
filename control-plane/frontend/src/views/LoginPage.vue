@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { Eye, EyeOff, LoaderCircle, Moon, Sun } from '@lucide/vue'
+import { t } from '@/i18n'
+import { ref } from 'vue'
+import { Eye, EyeOff, LoaderCircle } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/stores/auth'
 import { message, request } from '@/lib/api'
-import { useWorkspace } from '@/stores/workspace'
+import Preferences from '@/components/Preferences.vue'
 
-const auth = useAuth(), workspace = useWorkspace()
+const auth = useAuth()
 const username = ref(''), password = ref<HTMLInputElement>(), visible = ref(false)
-const nextTheme = computed(() => workspace.dark ? '浅色模式' : '深色模式')
 async function submit() {
   if (auth.busy || !password.value) return
   auth.busy = true
   auth.error = ''
   try {
     if (!window.isSecureContext || !window.crypto?.subtle) {
-      auth.error = '登录需要 Web Crypto，请使用支持该功能的浏览器，通过 HTTPS 或本机 localhost 访问。'
+      auth.setError(() => t('login.crypto'))
       return
     }
     // The digest is a reusable credential. Keep it out of Pinia and browser storage.
@@ -24,8 +24,8 @@ async function submit() {
     const passwordSha256 = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
     await request('auth/login', { method: 'POST', body: JSON.stringify({ username: account, passwordSha256 }) })
     await auth.check()
-    if (!auth.allowed) auth.error = '未能确认登录，请检查浏览器 Cookie 设置和服务连接。'
-  } catch (e) { auth.error = message(e) }
+    if (!auth.allowed) auth.setError(() => t('login.unconfirmed'))
+  } catch (e) { auth.setError(() => message(e)) }
   finally {
     if (password.value) password.value.value = ''
     visible.value = false
@@ -45,33 +45,32 @@ async function submit() {
       </svg>
     </div>
     <div class="login-panel">
-      <Button variant="ghost" size="icon" class="absolute top-5 right-5" :aria-label="nextTheme" :title="`切换到${nextTheme}`"
-        @click="workspace.dark = !workspace.dark"><component :is="workspace.dark ? Sun : Moon" /></Button>
+      <Preferences class="absolute top-5 right-5" />
       <section class="w-full max-w-[340px]">
         <div class="mb-11 flex items-center gap-3 text-2xl font-semibold tracking-[-.04em]">
           <img src="/crawler.svg" alt="" width="40" height="40" />WebLoom
         </div>
-        <h1 class="mb-8 text-[26px] font-semibold">欢迎回来</h1>
+        <h1 class="mb-8 text-[26px] font-semibold">{{ t('login.welcome') }}</h1>
         <form v-if="auth.session" @submit.prevent="submit" class="grid gap-5" method="post">
-          <label class="grid gap-2 text-sm">用户名
+          <label class="grid gap-2 text-sm">{{ t('login.username') }}
             <input v-model="username" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required maxlength="128" />
           </label>
           <div class="grid gap-2 text-sm">
-            <label for="password">密码</label>
+            <label for="password">{{ t('login.password') }}</label>
             <div class="relative">
               <input id="password" ref="password" :type="visible ? 'text' : 'password'" name="password" autocomplete="current-password" required />
               <Button type="button" size="icon-sm" variant="ghost" class="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground"
-                :aria-label="visible ? '隐藏密码' : '显示密码'" @click="visible = !visible"><component :is="visible ? EyeOff : Eye" /></Button>
+                :aria-label="visible ? t('login.hide') : t('login.show')" @click="visible = !visible"><component :is="visible ? EyeOff : Eye" /></Button>
             </div>
           </div>
           <p v-if="auth.error" role="alert" class="text-sm text-red-900 dark:text-red-100">{{ auth.error }}</p>
           <Button type="submit" variant="secondary" class="mt-2 rounded-xl" :disabled="auth.busy">
-            <LoaderCircle v-if="auth.busy" class="animate-spin" />{{ auth.busy ? '登录中…' : '登录' }}
+            <LoaderCircle v-if="auth.busy" class="animate-spin" />{{ auth.busy ? t('login.busy') : t('login.signIn') }}
           </Button>
         </form>
         <template v-else>
           <p role="alert" class="mb-5 text-sm">{{ auth.error }}</p>
-          <Button variant="secondary" class="w-full rounded-xl" @click="auth.check">重新连接</Button>
+          <Button variant="secondary" class="w-full rounded-xl" @click="auth.check">{{ t('login.reconnect') }}</Button>
         </template>
       </section>
     </div>

@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { t } from '@/i18n'
 import { statuses, type Status } from './model'
 defineProps<{ status: Status }>()
 </script>
 
 <template>
-  <span class="run-status" :data-status="status">{{ statuses[status] }}</span>
+  <span class="run-status" :data-status="status">{{ t(statuses[status]) }}</span>
 </template>
 
 <style scoped>

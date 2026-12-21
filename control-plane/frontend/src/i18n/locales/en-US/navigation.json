@@ -1,0 +1,18 @@
+{
+  "overview": "Overview",
+  "collection": "Collection",
+  "tasks": "Collection Tasks",
+  "runs": "Run History",
+  "management": "Data Management",
+  "datasets": "Datasets",
+  "data": "Data Explorer",
+  "capabilities": "Capabilities",
+  "skills": "Skills",
+  "open": "Open navigation",
+  "workspace": "Workspace navigation",
+  "close": "Close navigation",
+  "expand": "Expand sidebar",
+  "collapse": "Collapse sidebar",
+  "home": "WebLoom home",
+  "main": "Main navigation"
+}

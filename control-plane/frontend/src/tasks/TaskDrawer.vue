@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, useNotice } from '@/i18n'
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { DialogTitle } from 'reka-ui'
 import { LoaderCircle, Pencil, Play, X } from '@lucide/vue'
@@ -30,7 +31,7 @@ const rules = computed(() => {
   return resolve(list, restore(list, def.value.acquisition)).rows
 })
 const tab = ref<'config'|'history'>('config'), page = ref(1), retry = ref(0)
-const size = 10, error = ref(''), loading = ref(true)
+const size = 10, error = useNotice(), loading = ref(true)
 const body = ref<HTMLElement>()
 let scroll = 0
 watch([page,tab], () => { scroll = 0; body.value?.scrollTo(0,0) })
@@ -51,7 +52,7 @@ watch([tab,page,retry,() => props.suspended], async (_, [, , , wasSuspended], cl
       if (!items.length && page.value > 1) { page.value = 1; return }
       history.value = items
     }
-  } catch (e) { if (!signal.aborted) error.value = message(e) }
+  } catch (e) { if (!signal.aborted) error.value = () => message(e) }
   finally {
     if (!signal.aborted) {
       loading.value = false
@@ -64,68 +65,68 @@ watch([tab,page,retry,() => props.suspended], async (_, [, , , wasSuspended], cl
 <template>
   <DetailDrawer v-slot="{ close }" class="task-drawer" :suspended="suspended" @close="emit('close')">
       <header class="flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-7 sm:pt-7">
-        <div class="min-w-0"><DialogTitle class="truncate text-lg font-semibold sm:text-xl">{{ task?.name ?? '任务详情' }}</DialogTitle><RunId full label="任务 ID" :id="id" class="mt-2" /></div>
-        <Button variant="ghost" size="icon-sm" aria-label="关闭任务详情" @click="close"><X /></Button>
+        <div class="min-w-0"><DialogTitle class="truncate text-lg font-semibold sm:text-xl">{{ task?.name ?? t('tasks.details') }}</DialogTitle><RunId full :label="t('tasks.id')" :id="id" class="mt-2" /></div>
+        <Button variant="ghost" size="icon-sm" :aria-label="t('tasks.close')" @click="close"><X /></Button>
       </header>
-      <nav class="run-tabs" aria-label="任务详情内容">
-        <button :aria-pressed="tab === 'config'" @click="tab = 'config'">任务配置</button>
-        <button :aria-pressed="tab === 'history'" @click="tab = 'history'">执行历史</button>
+      <nav class="run-tabs" :aria-label="t('tasks.contents')">
+        <button :aria-pressed="tab === 'config'" @click="tab = 'config'">{{ t('tasks.settings') }}</button>
+        <button :aria-pressed="tab === 'history'" @click="tab = 'history'">{{ t('tasks.history') }}</button>
       </nav>
       <div ref="body" class="min-h-0 flex-1 overflow-auto overscroll-contain px-5 sm:px-7">
-        <div v-if="error" role="alert" class="ds-empty">{{ error }}<Button variant="outline" size="sm" @click="retry++">重试</Button></div>
+        <div v-if="error" role="alert" class="ds-empty">{{ error }}<Button variant="outline" size="sm" @click="retry++">{{ t('common.retry') }}</Button></div>
         <div v-else-if="loading" class="ds-empty"><LoaderCircle class="animate-spin" /></div>
         <template v-else-if="tab === 'history'">
           <template v-if="history.length">
-            <table class="ds-table task-history"><thead><tr><th>执行时间</th><th>状态</th><th>已提交</th><th>耗时</th><th>费用</th></tr></thead>
+            <table class="ds-table task-history"><thead><tr><th>{{ t('tasks.runTime') }}</th><th>{{ t('common.status') }}</th><th>{{ t('common.submitted') }}</th><th>{{ t('common.duration') }}</th><th>{{ t('common.cost') }}</th></tr></thead>
               <tbody><tr v-for="r in history" :key="r.id" @click="emit('view',r.id)">
                 <td><button @click.stop="emit('view',r.id)">{{ dateTime(r.createdAt) }}</button></td><td><StatusBadge :status="r.status" /></td>
-                <td>{{ count(records(r)) }}</td><td>{{ duration(r, Date.now()) }}</td><td>{{ cost(r) }}</td>
+                <td :data-label="t('common.submitted')">{{ count(records(r)) }}</td><td :data-label="t('common.duration')">{{ duration(r, Date.now()) }}</td><td :data-label="t('common.cost')">{{ cost(r) }}</td>
               </tr></tbody>
             </table>
             <Pager class="my-5 justify-center" :page="page" :size="size" :total="history[0]!.totalCount" @change="page = $event" />
           </template>
-          <p v-else class="ds-empty">尚未执行</p>
+          <p v-else class="ds-empty">{{ t('tasks.never') }}</p>
         </template>
         <div v-else-if="task && def && ds" class="task-info">
-          <h3>基础信息</h3><dl>
-            <dt>目标数据集</dt><dd>{{ ds.name }}</dd><dt>优先级</dt><dd>{{ task.priority }}</dd>
-            <dt>创建时间</dt><dd>{{ dateTime(task.createdAt) }}</dd><dt>更新时间</dt><dd>{{ dateTime(task.updatedAt) }}</dd>
+          <h3>{{ t('tasks.basics') }}</h3><dl>
+            <dt>{{ t('tasks.dataset') }}</dt><dd>{{ ds.name }}</dd><dt>{{ t('common.priority') }}</dt><dd>{{ task.priority }}</dd>
+            <dt>{{ t('runs.created') }}</dt><dd>{{ dateTime(task.createdAt) }}</dd><dt>{{ t('common.updated') }}</dt><dd>{{ dateTime(task.updatedAt) }}</dd>
           </dl>
-          <h3>采集说明</h3><dl>
-            <dt>入口地址</dt><dd>{{ def.instruction.entryURLs?.join('\n') || '—' }}</dd>
-            <dt>允许访问域名</dt><dd>{{ def.instruction.allowedHosts?.join('、') || '未指定' }}</dd>
-            <template v-for="(label,k) in instructions" :key="k"><dt>{{ label[0] }}</dt><dd>{{ def.instruction[k] }}</dd></template>
+          <h3>{{ t('tasks.instructions') }}</h3><dl>
+            <dt>{{ t('tasks.urls') }}</dt><dd>{{ def.instruction.entryURLs?.join('\n') || '—' }}</dd>
+            <dt>{{ t('tasks.hosts') }}</dt><dd>{{ def.instruction.allowedHosts?.join(t('common.separator')) || t('common.unspecified') }}</dd>
+            <template v-for="(label,k) in instructions" :key="k"><dt>{{ t(label[0]) }}</dt><dd>{{ def.instruction[k] }}</dd></template>
           </dl>
-          <h3>字段获取方式</h3>
+          <h3>{{ t('tasks.extraction') }}</h3>
           <div v-for="f in rules" :key="f.path" class="task-note" :style="{paddingLeft: `${Math.min(4,f.parents.length)*10}px`}">
             <div :title="f.description">{{ f.label }}<small>{{ f.path }} · {{ f.type }}</small></div><span>{{ f.value || '—' }}</span>
           </div>
-          <h3>任务参数</h3><pre class="overflow-auto text-xs">{{ pretty(def.parameters) }}</pre>
-          <h3>执行配置</h3><dl>
-            <dt>模型</dt><dd>{{ def.model.id }}</dd><dt>思考深度</dt><dd>{{ def.model.thinkingLevel }}</dd>
-            <dt>浏览器</dt><dd>{{ def.capabilities.browser.enabled ? `已开启 · 快照 ${def.capabilities.browser.snapshotMode}` : '关闭' }}</dd>
+          <h3>{{ t('tasks.parameters') }}</h3><pre class="overflow-auto text-xs">{{ pretty(def.parameters) }}</pre>
+          <h3>{{ t('tasks.execution') }}</h3><dl>
+            <dt>{{ t('common.model') }}</dt><dd>{{ def.model.id }}</dd><dt>{{ t('tasks.thinking') }}</dt><dd>{{ t(`tasks.level.${def.model.thinkingLevel}`) }}</dd>
+            <dt>{{ t('tasks.browser') }}</dt><dd>{{ def.capabilities.browser.enabled ? t('tasks.enabledSnapshot', { mode: t(`tasks.snapshotMode.${def.capabilities.browser.snapshotMode}`) }) : t('tasks.browserOff') }}</dd>
             <dt>Skills</dt><dd class="flex min-w-0 flex-wrap gap-1.5">
               <span v-if="!selected.length">—</span>
               <CapabilityTag v-for="name in selected" :key="name" :name :description="byName.get(name)?.description" :issue="issues.get(name)" />
-              <button v-if="skillError" class="text-xs text-red-500" @click="refresh">无法获取 Skill 信息，重试</button>
+              <button v-if="skillError" class="text-xs text-red-500" @click="refresh">{{ t('tasks.skillRetry') }}</button>
             </dd>
-            <dt>环境变量</dt><dd class="flex min-w-0 flex-wrap gap-1.5">
+            <dt>{{ t('tasks.environment') }}</dt><dd class="flex min-w-0 flex-wrap gap-1.5">
               <span v-if="!variables.length">—</span>
               <CapabilityTag v-for="name in variables" :key="name" environment :name :description="environment?.find(v => v.name === name)?.description"
-                :issue="environment ? missing.get(name) : '暂时无法确认环境变量配置'" />
+                :issue="environment ? missing.get(name) : t('tasks.variablesMissing')" />
             </dd>
           </dl>
-          <h3>执行限制</h3><dl><template v-for="(meta,k) in limits" :key="k"><dt>{{ meta[0] }}</dt><dd>{{ def.limits[k] === 0 ? '不限' : count(def.limits[k] ?? meta[1]) }}</dd></template></dl>
-          <h3>定时计划</h3><dl>
-            <dt>调度方式</dt><dd>{{ scheduleLabel(task.cron, task.enabled) }}</dd>
+          <h3>{{ t('tasks.limits') }}</h3><dl><template v-for="(meta,k) in limits" :key="k"><dt>{{ t(meta[0]) }}</dt><dd>{{ def.limits[k] === 0 ? t('common.unlimited') : count(def.limits[k] ?? meta[1]) }}</dd></template></dl>
+          <h3>{{ t('tasks.schedule') }}</h3><dl>
+            <dt>{{ t('tasks.scheduleType') }}</dt><dd>{{ scheduleLabel(task.cron, task.enabled) }}</dd>
             <template v-if="task.cron"><dt>Cron</dt><dd>{{ task.cron }} · {{ scheduler?.timezone }}</dd></template>
-            <dt>下次执行</dt><dd>{{ nextTime(task.nextRunAt, scheduler?.timezone) }}{{ task.cron && scheduler && !scheduler.cronEnabled ? '（全局调度已关闭）' : '' }}</dd>
+            <dt>{{ t('tasks.nextRun') }}</dt><dd>{{ nextTime(task.nextRunAt, scheduler?.timezone) }}{{ task.cron && scheduler && !scheduler.cronEnabled ? t('tasks.cronOff') : '' }}</dd>
           </dl>
         </div>
       </div>
       <footer v-if="task" class="flex justify-end gap-2 border-t p-4 sm:px-7">
-        <Button size="sm" variant="outline" @click="$router.push(`/tasks/${id}/edit`)"><Pencil />编辑任务</Button>
-        <Button size="sm" variant="secondary" :disabled="checking || !!issues.size || !!missing.size" @click="emit('execute',task)"><Play />立即执行</Button>
+        <Button size="sm" variant="outline" @click="$router.push(`/tasks/${id}/edit`)"><Pencil />{{ t('tasks.edit') }}</Button>
+        <Button size="sm" variant="secondary" :disabled="checking || !!issues.size || !!missing.size" @click="emit('execute',task)"><Play />{{ t('tasks.actions.run') }}</Button>
       </footer>
   </DetailDrawer>
 </template>

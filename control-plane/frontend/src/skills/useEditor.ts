@@ -1,3 +1,4 @@
+import { t, useNotice } from '@/i18n'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter, type NavigationGuard } from 'vue-router'
 import { api, ApiError, message } from '@/lib/api'
@@ -12,11 +13,11 @@ export function useEditor() {
   const route = useRoute(), router = useRouter(), auth = useAuth()
   const name = ref(''), nodes = shallowRef<FileNode[]>([]), issues = ref('')
   const doc = shallowRef<Document>(), text = ref(''), path = ref(entry), revision = ref(0)
-  const error = ref(''), treeError = ref(''), unavailable = ref(''), failed = ref(false)
+  const error = useNotice(), treeError = useNotice(), unavailable = useNotice(), failed = ref(false)
   const loading = ref(false), saving = ref(false), changing = ref(false), conflict = ref(false)
   const busy = computed(() => saving.value || changing.value || loading.value)
   const dirty = computed(() => !!doc.value && text.value !== doc.value.content)
-  const status = computed(() => saving.value ? '保存中…' : loading.value ? '读取中…' : failed.value ? '保存失败' : !doc.value ? '只读' : dirty.value ? '未保存' : name.value ? '已保存' : '尚未创建')
+  const status = computed(() => saving.value ? t('skills.saving') : loading.value ? t('skills.reading') : failed.value ? t('skills.failed') : !doc.value ? t('skills.readOnly') : dirty.value ? t('skills.unsaved') : name.value ? t('skills.saved') : t('skills.notCreated'))
   const lifetime = new AbortController()
   let treeRequest: AbortController | undefined
   let readRequest: AbortController | undefined
@@ -46,7 +47,7 @@ export function useEditor() {
       issues.value = info.issues.join('；')
       treeError.value = ''
       if (reloadClean && !busy.value && !dirty.value) await read(path.value, !!doc.value)
-    } catch (e) { if (!signal.aborted) treeError.value = message(e) }
+    } catch (e) { if (!signal.aborted) treeError.value = () => message(e) }
   }
   async function read(target: string, preserve = false) {
     readRequest?.abort()
@@ -60,11 +61,11 @@ export function useEditor() {
       return true
     } catch (e) {
       if (signal.aborted) return false
-      if (preserve) error.value = message(e)
+      if (preserve) error.value = () => message(e)
       else {
         path.value = target
         replace(undefined)
-        unavailable.value = message(e)
+        unavailable.value = () => message(e)
       }
       return false
     } finally { if (!signal.aborted) loading.value = false }
@@ -106,7 +107,7 @@ export function useEditor() {
     } catch (e) {
       failed.value = true
       if (existing && e instanceof ApiError && e.status === 409) conflict.value = true
-      else error.value = (!existing && name.value ? 'Skill 已创建，未能读回入口。再次保存将重试读取。' : '') + message(e)
+      else error.value = () => (!existing && name.value ? t('skills.readBack') : '') + message(e)
       return false
     } finally { saving.value = false }
   }
@@ -151,7 +152,7 @@ export function useEditor() {
     } finally { changing.value = false }
   }
   async function getFile(target: string) {
-    try { await download(name.value, target) } catch (e) { error.value = message(e) }
+    try { await download(name.value, target) } catch (e) { error.value = () => message(e) }
   }
   watch(() => route.params.name, raw => {
     if (!route.meta.immersive) return

@@ -1,10 +1,11 @@
+import { t, useNotice } from '@/i18n'
 import { computed, onUnmounted, ref, shallowRef, watch, type Ref } from 'vue'
 import { api, ApiError, message } from '@/lib/api'
 import type { Skill } from './api'
 
 export function useSkills(selected?: Ref<string[]>) {
   const items = shallowRef<Skill[]>()
-  const loading = ref(false), error = ref(''), search = ref('')
+  const loading = ref(false), error = useNotice(), search = ref('')
   const byName = computed(() => new Map(items.value?.map(s => [s.name, s])))
   const matches = computed(() => {
     const q = search.value.trim().toLowerCase()
@@ -14,7 +15,7 @@ export function useSkills(selected?: Ref<string[]>) {
     const result = new Map<string, string>()
     if (items.value) for (const name of selected?.value ?? []) {
       const item = byName.value.get(name)
-      if (!item?.valid) result.set(name, item?.issues.join('；') || '已不存在，请移除或重新配置')
+      if (!item?.valid) result.set(name, item?.issues.join('；') || t('skills.missing'))
     }
     return result
   })
@@ -26,9 +27,9 @@ export function useSkills(selected?: Ref<string[]>) {
     error.value = ''
     try {
       const list = await api<{ items: Skill[]; total: number }>('skills?all=true', { signal })
-      if (list.items.length !== list.total) throw new ApiError('未获取完整 Skill 列表，请检查后端版本。', 500)
+      if (list.items.length !== list.total) throw new ApiError(() => t('skills.incomplete'), 500)
       if (!signal.aborted) items.value = list.items
-    } catch (e) { if (!signal.aborted) error.value = message(e) }
+    } catch (e) { if (!signal.aborted) error.value = () => message(e) }
     finally { if (!signal.aborted) loading.value = false }
   }
   if (selected) watch(() => selected.value?.length, count => {

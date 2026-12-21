@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { t } from '@/i18n'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight, Copy, ZoomIn, ZoomOut } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { count, type WorkerEvent } from './model'
-import { clock, elapsed, groupEvents, kind, kinds, layout, name, type Kind, type Span } from './timeline'
+import { clock, elapsed, eventName, groupEvents, kind, kinds, layout, name, type Kind, type Span } from './timeline'
 
 const props = defineProps<{ events: WorkerEvent[]; live: boolean }>()
 const list = ref(false)
@@ -47,10 +48,10 @@ function showParent() {
 function summary(s: Span) {
   const e = s.end ?? s.start
   if (e.error || e.reason) return e.error || e.reason
-  if (e.receipt?.count) return `本批提交 ${e.receipt.count} 条，累计 ${e.receipt.total} 条`
+  if (e.receipt?.count) return t('runs.batch', { batch: e.receipt.count, total: e.receipt.total })
   if (e.type === 'model.response') return e.text
-  if (e.type === 'run.start' && e.sink) return `提交目标：${e.sink}`
-  if (e.type === 'pi.start' && e.model) return `模型：${e.model}`
+  if (e.type === 'run.start' && e.sink) return t('runs.sinkLabel', { sink: e.sink })
+  if (e.type === 'pi.start' && e.model) return t('runs.modelLabel', { model: e.model })
   return e.text || e.model || e.sink || e.status || e.stopReason
 }
 function blockLabel(s: Span) {
@@ -64,17 +65,17 @@ const args = computed(() => {
 })
 const missingArgs = computed(() => {
   const e = current.value?.start
-  if (e?.argsOmitted === 'size') return '参数过大，已省略'
-  if (e?.argsOmitted === 'credentials') return '可能包含凭证，已隐藏'
-  return e?.type === 'tool.end' ? '当前窗口没有对应的开始事件' : '本次调用未记录参数'
+  if (e?.argsOmitted === 'size') return t('runs.tooLarge')
+  if (e?.argsOmitted === 'credentials') return t('runs.sensitive')
+  return e?.type === 'tool.end' ? t('runs.noStart') : t('runs.argsMissing')
 })
 const copied = ref('')
 async function copy() {
   const seq = current.value?.start.seq
   try {
     await navigator.clipboard.writeText(args.value)
-    if (current.value?.start.seq === seq) copied.value = '已复制'
-  } catch { copied.value = '复制失败' }
+    if (current.value?.start.seq === seq) copied.value = 'common.copied'
+  } catch { copied.value = 'common.copyFailed' }
 }
 watch([() => current.value?.start.seq, list], () => { copied.value = ''; expanded.value = false })
 watch([() => current.value?.start.seq, plotWidth, list, plot], () => {
@@ -91,23 +92,23 @@ watch([() => current.value?.start.seq, plotWidth, list, plot], () => {
 <template>
   <div class="timeline">
     <div class="flex flex-wrap items-center gap-2">
-      <h3 class="font-semibold">执行事件</h3>
-      <span class="text-xs text-muted-foreground">{{ live ? '最近 ' : '本页 ' }}{{ events.length }} 条</span>
+      <h3 class="font-semibold">{{ t('runs.eventsTitle') }}</h3>
+      <span class="text-xs text-muted-foreground">{{ t(live ? 'runs.latest' : 'runs.onPage', { count: events.length }) }}</span>
       <div class="switcher ml-auto">
-        <button :aria-pressed="!list" @click="list = false">时间轴</button>
-        <button :aria-pressed="list" @click="list = true">列表</button>
+        <button :aria-pressed="!list" @click="list = false">{{ t('runs.timeline') }}</button>
+        <button :aria-pressed="list" @click="list = true">{{ t('runs.list') }}</button>
       </div>
     </div>
     <div v-show="!list">
       <div v-if="events.length" class="my-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <button v-for="([label, color], key) in kinds" :key="key" class="legend" :aria-pressed="key === filter"
           :class="{ dim: filter && key !== filter }" @click="filter = filter === key ? undefined : key">
-          <i :style="{ background: color }" />{{ label }}
+          <i :style="{ background: color }" />{{ t(label) }}
         </button>
         <div class="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
-          <Button variant="ghost" size="icon-sm" aria-label="缩小时间轴" :disabled="zoom === 1" @click="zoom /= 2"><ZoomOut /></Button>
+          <Button variant="ghost" size="icon-sm" :aria-label="t('runs.zoomOut')" :disabled="zoom === 1" @click="zoom /= 2"><ZoomOut /></Button>
           {{ zoom }}×
-          <Button variant="ghost" size="icon-sm" aria-label="放大时间轴" :disabled="zoom === 8" @click="zoom *= 2"><ZoomIn /></Button>
+          <Button variant="ghost" size="icon-sm" :aria-label="t('runs.zoomIn')" :disabled="zoom === 8" @click="zoom *= 2"><ZoomIn /></Button>
         </div>
       </div>
       <div v-show="events.length" ref="chart" class="viewport" @mouseleave="hovered = undefined">
@@ -125,53 +126,53 @@ watch([() => current.value?.start.seq, plotWidth, list, plot], () => {
           </div>
         </div>
       </div>
-      <p v-if="events.length" class="mt-2 truncate text-xs text-muted-foreground">{{ preview ? blockLabel(preview) : '点击色块查看详情，点击图例筛选事件' }}</p>
+      <p v-if="events.length" class="mt-2 truncate text-xs text-muted-foreground">{{ preview ? blockLabel(preview) : t('runs.timelineHelp') }}</p>
       <section v-if="current && result" class="mt-5 border-t pt-4">
         <div class="flex items-center gap-2">
           <i :style="{ background: kinds[kind(current)][1] }" />
           <strong class="min-w-0">{{ name(current) }}</strong>
           <span class="text-xs text-muted-foreground">#{{ current.start.seq }}</span>
           <div class="ml-auto flex shrink-0 items-center gap-1">
-            <Button variant="ghost" size="icon-sm" aria-label="上一个事件" :disabled="index <= 0" @click="select(visible[index-1])"><ChevronLeft /></Button>
-            <Button variant="ghost" size="icon-sm" aria-label="下一个事件" :disabled="index >= visible.length-1" @click="select(visible[index+1])"><ChevronRight /></Button>
+            <Button variant="ghost" size="icon-sm" :aria-label="t('runs.previousEvent')" :disabled="index <= 0" @click="select(visible[index-1])"><ChevronLeft /></Button>
+            <Button variant="ghost" size="icon-sm" :aria-label="t('runs.nextEvent')" :disabled="index >= visible.length-1" @click="select(visible[index+1])"><ChevronRight /></Button>
           </div>
         </div>
         <div class="my-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-          <span v-if="current.turn">第 {{ current.turn }} 轮</span>
+          <span v-if="current.turn">{{ t('runs.turn', { turn: current.turn }) }}</span>
           <time>{{ clock(current.start.at) }}<template v-if="current.end"> → {{ clock(current.end.at) }}</template></time>
           <span v-if="elapsed(current)">{{ elapsed(current) }}</span>
-          <span v-if="result.tokens != null">累计 {{ count(result.tokens) }} Token</span>
+          <span v-if="result.tokens != null">{{ t('runs.totalTokens', { count: count(result.tokens) }) }}</span>
           <span v-if="result.stopReason">{{ result.stopReason }}</span>
-          <span v-if="result.ok != null" :class="result.ok ? 'text-emerald-600' : 'text-red-500'">{{ result.ok ? '成功' : '失败' }}</span>
-          <span v-else-if="result.type === 'tool.start'">{{ live ? '等待结束事件' : '本页仅有开始事件' }}</span>
-          <button v-if="parent" class="underline underline-offset-4" @click="showParent">父调用 · {{ name(parent) }} #{{ parent.start.seq }}</button>
+          <span v-if="result.ok != null" :class="result.ok ? 'text-emerald-600' : 'text-red-500'">{{ result.ok ? t('runs.success') : t('runs.failed') }}</span>
+          <span v-else-if="result.type === 'tool.start'">{{ live ? t('runs.waitingEnd') : t('runs.onlyStart') }}</span>
+          <button v-if="parent" class="underline underline-offset-4" @click="showParent">{{ t('runs.parent', { name: name(parent), seq: parent.start.seq }) }}</button>
         </div>
         <p v-if="summary(current)" class="mb-3 whitespace-pre-wrap" :class="{ 'text-red-500': kind(current) === 'error' }">{{ summary(current) }}</p>
         <template v-if="current.start.tool">
           <div class="my-2 flex items-center justify-between text-[13px] font-medium">
-            {{ ['submit_records','upload_file'].includes(current.start.tool) ? '参数摘要' : '调用参数' }}
-            <button v-if="args" class="flex items-center gap-1 py-1 text-xs text-muted-foreground" @click="copy"><Copy class="size-3.5" />{{ copied || '复制参数' }}</button>
+            {{ ['submit_records','upload_file'].includes(current.start.tool) ? t('runs.argsSummary') : t('runs.arguments') }}
+            <button v-if="args" class="flex items-center gap-1 py-1 text-xs text-muted-foreground" @click="copy"><Copy class="size-3.5" />{{ t(copied || 'runs.copyArgs') }}</button>
           </div>
           <pre v-if="args" class="run-code">{{ args }}</pre>
           <p v-else class="text-sm text-muted-foreground">{{ missingArgs }}</p>
         </template>
         <div class="mt-4 text-xs text-muted-foreground">
           <button class="flex items-center gap-1 py-2" :aria-expanded="expanded" @click="expanded = !expanded">
-            <ChevronRight class="size-3.5" :class="{ 'rotate-90': expanded }" />事件 JSON
+            <ChevronRight class="size-3.5" :class="{ 'rotate-90': expanded }" />{{ t('runs.eventJson') }}
           </button>
           <pre v-if="expanded" class="run-code">{{ JSON.stringify(current.end ? [current.start, current.end] : current.start, null, 2) }}</pre>
         </div>
       </section>
-      <p v-else-if="events.length" class="run-note">没有匹配的事件 <button class="underline" @click="filter = undefined">清除筛选</button></p>
+      <p v-else-if="events.length" class="run-note">{{ t('runs.noMatch') }} <button class="underline" @click="filter = undefined">{{ t('common.clearFilters') }}</button></p>
     </div>
     <template v-if="list">
       <details v-for="event in live ? [...events].reverse() : events" :key="event.seq" class="run-item">
-        <summary>#{{ event.seq }} · {{ event.type }} · {{ clock(event.at) }} {{ event.tool }}</summary>
+        <summary>#{{ event.seq }} · {{ eventName(event.type) }} · {{ clock(event.at) }} {{ event.tool }}</summary>
         <p :class="{ 'text-red-500': event.error || event.ok === false }">{{ summary({ start: event }) || event.stopReason }}</p>
         <pre class="run-code">{{ JSON.stringify(event, null, 2) }}</pre>
       </details>
     </template>
-    <p v-if="!events.length" class="run-note">暂无执行事件</p>
+    <p v-if="!events.length" class="run-note">{{ t('runs.noEvents') }}</p>
   </div>
 </template>
 
