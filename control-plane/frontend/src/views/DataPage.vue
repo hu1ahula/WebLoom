@@ -40,7 +40,7 @@ const { dataset, task, run, choose, columns, visible, dates, search, keyword, pa
       </div>
     </header>
     <p v-if="error && rows.length" role="alert" class="mx-5 mb-3 text-red-500">{{ t('common.previousResult', { error }) }}</p>
-    <DataTable v-if="rows.length" :rows="rows" :visible="visible" :columns="columns" />
+    <DataTable v-if="rows.length" :rows="rows" :visible="visible" />
     <div v-else class="data-empty" aria-live="polite">
       <LoaderCircle v-if="loading" class="size-6 animate-spin text-muted-foreground" :aria-label="t('data.loading')" />
       <template v-else>

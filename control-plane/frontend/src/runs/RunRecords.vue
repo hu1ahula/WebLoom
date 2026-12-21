@@ -89,7 +89,7 @@ onUnmounted(() => { current?.abort(); metadata.abort() })
     </div>
     <p v-if="error" role="alert" class="mb-2 text-red-500">{{ error }} <Button size="sm" variant="outline" @click="retry()">{{ t('common.retry') }}</Button></p>
     <template v-if="rows.length">
-      <DataTable :rows="rows" :offset="offset" :columns="columns" :visible="columns" @viewport="viewport" />
+      <DataTable :rows="rows" :offset="offset" :detail-fields="columns" :visible="columns" @viewport="viewport" />
       <Pager v-if="total && total > size" class="mt-3 justify-center" :page="page" :size="size" :total="total" @change="load($event)" />
     </template>
     <p v-else-if="!error" class="run-note">{{ loading ? t('common.loading') : t('runs.noRecords') }}</p>
