@@ -142,4 +142,4 @@ npm run dev
 
 - [开发进度](./control-plane/progress.md) · [协作约定](./AGENTS.md)
 - [Worker 镜像与单任务运行](./crawl-worker/README.md#docker-单任务运行) · [工作台页面与交互](./control-plane/frontend/pages.md)
-- [旧原型归档与回归记录](./docs/migration.md) · [浏览器扩展](./crawler-extension/README.md)
+- [旧原型归档与回归记录](./docs/migration.md) · [WebLoom Scout 浏览器扩展](./crawler-extension/README.md)

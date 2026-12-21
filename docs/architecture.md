@@ -121,4 +121,4 @@ flowchart LR
 
 ## 6. 当前范围
 
-首版使用结构化任务表单、单 Docker Engine 和全局 Worker 并发限制。浏览器与模型分项并发、多节点调度、AI 辅助模板编制、跨运行脚本复用和 MinIO 文件存储均未纳入当前主流程。平台启动不依赖[浏览器扩展](../crawler-extension/README.md)或[旧 JavaScript 原型](./migration.md)。
+首版使用结构化任务表单、单 Docker Engine 和全局 Worker 并发限制。浏览器与模型分项并发、多节点调度、AI 辅助模板编制、跨运行脚本复用和 MinIO 文件存储均未纳入当前主流程。平台启动不依赖[浏览器扩展](../crawler-extension/design.md)或[旧 JavaScript 原型](./migration.md)。
