@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { DialogTitle } from 'reka-ui'
 import { Copy, LoaderCircle, Pencil, TableProperties, X } from '@lucide/vue'
 import DetailDrawer from '@/components/DetailDrawer.vue'
+import DetailTabs from '@/components/DetailTabs.vue'
 import { Button } from '@/components/ui/button'
 import { api, message } from '@/lib/api'
 import { dateTime } from '@/runs/model'
@@ -52,10 +53,10 @@ watch([tab,page,retry], async (_, __, cleanup) => {
           <p class="max-h-[18dvh] overflow-auto text-sm break-words whitespace-pre-wrap">{{ ds.description }}</p>
           <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted-foreground tabular-nums"><span>{{ t('common.createdAt', { time: dateTime(ds.createdAt) }) }}</span><span>{{ t('common.updatedAt', { time: dateTime(ds.updatedAt) }) }}</span></div>
         </div>
-        <nav class="run-tabs" :aria-label="t('datasets.contents')">
+        <DetailTabs :active="tab" :aria-label="t('datasets.contents')">
           <button :aria-pressed="tab === 'fields'" @click="tab = 'fields'">{{ t('datasets.fieldCount', { count: keys(ds.jsonSchema).length }) }}</button>
           <button :aria-pressed="tab === 'tasks'" @click="tab = 'tasks'">{{ t('datasets.taskCount', { count: ds.taskCount }) }}</button>
-        </nav>
+        </DetailTabs>
       </template>
       <div class="min-h-0 flex-1 overflow-auto px-5 sm:px-7">
         <div v-if="error" role="alert" class="ds-empty">{{ error }}<Button variant="outline" size="sm" @click="retry++">{{ t('common.retry') }}</Button></div>

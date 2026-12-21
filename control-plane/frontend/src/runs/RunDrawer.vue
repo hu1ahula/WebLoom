@@ -4,6 +4,7 @@ import { onUnmounted, ref } from 'vue'
 import { Maximize2, Minimize2, RefreshCw, X } from '@lucide/vue'
 import { DialogTitle } from 'reka-ui'
 import DetailDrawer from '@/components/DetailDrawer.vue'
+import DetailTabs from '@/components/DetailTabs.vue'
 import { Button } from '@/components/ui/button'
 import { active, cost, count, dateTime, duration, records, tokens, triggers } from './model'
 import { useRunDetail } from './useRunDetail'
@@ -45,9 +46,9 @@ function changed(newId?: string) {
           {{ error }}<Button size="sm" variant="outline" @click="refresh">{{ t('common.retry') }}</Button>
         </div>
         <template v-if="run">
-          <nav :aria-label="t('runs.contents')" class="run-tabs">
+          <DetailTabs :active="tab" :aria-label="t('runs.contents')">
             <button v-for="(title, key) in tabs" :key="key" :aria-pressed="key === tab" @click="tab = key">{{ t(title) }}</button>
-          </nav>
+          </DetailTabs>
           <div :key="tab" class="run-detail-body min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <div v-if="tab === 'overview'">
               <div v-if="run.result.reason || run.progress?.lastError" class="mb-6 rounded-lg bg-accent p-4 text-sm break-words">
