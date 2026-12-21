@@ -4,6 +4,7 @@ import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { DialogTitle } from 'reka-ui'
 import { LoaderCircle, Pencil, Play, X } from '@lucide/vue'
 import DetailDrawer from '@/components/DetailDrawer.vue'
+import DetailTabs from '@/components/DetailTabs.vue'
 import { Button } from '@/components/ui/button'
 import { api, message } from '@/lib/api'
 import type { Dataset } from '@/datasets/model'
@@ -68,10 +69,10 @@ watch([tab,page,retry,() => props.suspended], async (_, [, , , wasSuspended], cl
         <div class="min-w-0"><DialogTitle class="truncate text-lg font-semibold sm:text-xl">{{ task?.name ?? t('tasks.details') }}</DialogTitle><RunId full :label="t('tasks.id')" :id="id" class="mt-2" /></div>
         <Button variant="ghost" size="icon-sm" :aria-label="t('tasks.close')" @click="close"><X /></Button>
       </header>
-      <nav class="run-tabs" :aria-label="t('tasks.contents')">
+      <DetailTabs :active="tab" :aria-label="t('tasks.contents')">
         <button :aria-pressed="tab === 'config'" @click="tab = 'config'">{{ t('tasks.settings') }}</button>
         <button :aria-pressed="tab === 'history'" @click="tab = 'history'">{{ t('tasks.history') }}</button>
-      </nav>
+      </DetailTabs>
       <div ref="body" class="min-h-0 flex-1 overflow-auto overscroll-contain px-5 sm:px-7">
         <div v-if="error" role="alert" class="ds-empty">{{ error }}<Button variant="outline" size="sm" @click="retry++">{{ t('common.retry') }}</Button></div>
         <div v-else-if="loading" class="ds-empty"><LoaderCircle class="animate-spin" /></div>
