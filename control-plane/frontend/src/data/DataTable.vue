@@ -4,7 +4,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ChevronRight, Copy } from '@lucide/vue'
 import NestedValue from './NestedValue.vue'
 import { cell, clamp, json, link, numberField, stamp, text, title, type Row, type Column } from './model'
-const props = defineProps<{ rows: Row[]; visible: Column[]; columns: Column[]; offset?: number }>()
+const props = defineProps<{ rows: Row[]; visible: Column[]; detailFields?: Column[]; offset?: number }>()
 const emit = defineEmits<{ viewport: [index: number, edge: -1 | 0 | 1] }>()
 const scroller = ref<HTMLDivElement>()
 const expanded = ref(-1), raw = ref(false), notice = useNotice()
@@ -113,11 +113,15 @@ const displayed = computed(() => props.rows.map(row => props.visible.map(col => 
           <tr v-if="expanded === i"><td :colspan="visible.length + 1" class="data-detail">
             <div :style="{ width: `${Math.min(width, tableWidth)}px` }">
               <div class="detail-tabs flex items-center text-xs text-muted-foreground">
-                <button :aria-pressed="!raw" @click="raw = false">{{ t('data.fieldView') }}</button><button :aria-pressed="raw" @click="raw = true">{{ t('data.raw') }}</button>
+                <template v-if="detailFields">
+                  <button :aria-pressed="!raw" @click="raw = false">{{ t('data.fieldView') }}</button>
+                  <button :aria-pressed="raw" @click="raw = true">{{ t('data.raw') }}</button>
+                </template>
+                <span v-else>{{ t('data.raw') }}</span>
                 <button class="ml-auto flex items-center gap-1.5" @click="copy(row.data)"><Copy />{{ t('data.copyJson') }}</button>
               </div>
-              <pre v-if="raw">{{ json(row.data) }}</pre>
-              <dl v-else><template v-for="col in columns" :key="col.name">
+              <pre v-if="!detailFields || raw">{{ json(row.data) }}</pre>
+              <dl v-else><template v-for="col in detailFields" :key="col.name">
                 <dt :title="col.label ? col.name : col.description">{{ title(col) }}</dt>
                 <dd><NestedValue :value="cell(row, col.name)" :schema="col.schema" /></dd>
               </template></dl>
