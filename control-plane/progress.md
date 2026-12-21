@@ -36,6 +36,10 @@ P0 基本采集和 P1-01 至 P1-04 已实现。工作台已提供概览仪表盘
 | [数据查看](./frontend/src/views/DataPage.vue) | 组合筛选、动态列与偏好、嵌套展开、复制、分页和导出。任务与执行仅用于筛选。 |
 | [数据集](./frontend/src/views/DatasetsPage.vue) | 列表、详情与关联任务、树形和源码编辑、复制、JSON 示例推断、锁定和删除确认。 |
 
+### 工作台前置工具
+
+- [WebLoom Scout](../crawler-extension/README.md) 是独立的 Chrome 侧栏扩展。支持跨页面标注、单标签页控制权交接、对话式 Schema 和 Task 建议。通过复制 Schema 与工作台衔接，不接入后端。隔离 Chromium 与模拟模型验证了标注、工具调用、控制交接、清理和复制；原生侧栏、权限提示及真实模型输出待验收。
+
 ### 配置与工程整理
 
 - [独立 Launcher](../launcher/) 由 `start.ps1` 和 `start.sh` 共用，支持联合启动、单服务、离线检查和显式迁移。统一 YAML 引用同目录 `.env` 或进程环境中的凭证，通过标准输入向两个服务分别分发。支持独立消费账号和连接池容量。

@@ -1,1 +1,36 @@
-{"name":"crawler-studio-extension","version":"0.1.0","private":true,"type":"module"}
+{
+  "name": "webloom-scout",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "dev": "wxt",
+    "check": "wxt prepare && vue-tsc --noEmit",
+    "build": "npm run check && wxt build",
+    "zip": "npm run check && wxt zip",
+    "test": "npm run build && node --test checks/*.test.mjs"
+  },
+  "dependencies": {
+    "@lucide/vue": "1.92.0",
+    "eventsource-parser": "3.1.1",
+    "highlight.js": "11.13.0",
+    "markdown-it": "15.2.0",
+    "reka-ui": "2.12.0",
+    "vue": "3.5.47"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/chrome": "0.3.10",
+    "@types/markdown-it": "14.2.0",
+    "@types/node": "24.19.5",
+    "@wxt-dev/module-vue": "1.0.3",
+    "playwright-core": "1.66.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "vue-tsc": "3.4.2",
+    "wxt": "0.21.5"
+  }
+}

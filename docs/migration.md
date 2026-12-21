@@ -6,7 +6,7 @@
 
 - 根目录和三个业务模块的 6 份旧配置移至本地 `config/.backup/2026-12-17/`，保持原相对路径。该目录不提交；恢复注意事项见[配置切换与回退](./operations.md#配置切换与回退)。
 - [早期架构图](./archive/architecture.drawio)保留原始设计，图中的 MongoDB 等选型已过时。
-- [浏览器扩展](../crawler-extension/README.md)可单独加载，保留原目录，避免影响 Chrome 已登记的路径。
+- 当时保留了可单独加载的浏览器扩展原型及原目录。该原型现已移除，新版见[浏览器扩展设计](../crawler-extension/design.md)。
 
 ## 2026-12-04 · 旧原型移动与保留
 
