@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '@/i18n'
 import { computed, ref } from 'vue'
 import { Bot, Copy, UserRound } from '@lucide/vue'
 import { conversation, liveMessages, type Message } from './conversation'
@@ -14,8 +15,8 @@ const preview = computed(() => {
   const { name, goal, scope, strategy, entryURLs, completionCriteria } = instruction.value
   // The snapshot has not passed through the session projection. Avoid exposing
   // credentials typed directly into the instruction or embedded in the URL.
-  return [goal || name, scope && `范围：${scope}`, entryURLs?.length && `入口：${entryURLs.join('、')}`,
-    strategy && `策略：${strategy}`, completionCriteria && `完成条件：${completionCriteria}`].filter(Boolean).join('\n')
+  return [goal || name, scope && t('runs.scope', { scope }), entryURLs?.length && t('runs.urls', { urls: entryURLs.join(t('common.separator')) }),
+    strategy && t('runs.strategy', { strategy }), completionCriteria && t('runs.criteria', { completionCriteria })].filter(Boolean).join('\n')
     .replace(/https?:\/\/[^/\s]+@\S+|wss?:\/\/\S+/gi, '[redacted]')
     .replace(/(?:\b(?:user(?:[_. -]?name)?|login|pass(?:[_. -]?word)?|pwd|passwd|token|api[_-]?key|authorization|cookie)|用户名|密码)["']?\s*[:=：].*/gi, '[redacted]')
 })
@@ -33,40 +34,40 @@ async function copy(text: string, index: number) {
   try {
     await navigator.clipboard.writeText(text)
     copied.value = String(index)
-  } catch { copied.value = '失败' }
+  } catch { copied.value = 'failed' }
 }
 </script>
 
 <template>
-  <section aria-label="执行对话" class="conversation">
-    <p v-if="live" class="note">实时预览 · 依据任务快照和最近 100 条事件，执行结束后切换到归档对话。</p>
-    <p v-else-if="unavailable || !messages.length" class="note">本次执行没有会话归档，仅显示任务快照。</p>
+  <section :aria-label="t('runs.conversation')" class="conversation">
+    <p v-if="live" class="note">{{ t('runs.preview') }}</p>
+    <p v-else-if="unavailable || !messages.length" class="note">{{ t('runs.noSession') }}</p>
     <article v-for="(item,i) in rows" :key="live && item.turn ? `turn-${item.turn}` : i" :class="{ user: item.role === 'user' }">
-      <ConversationTool v-if="item.role === 'toolResult'" :call="{ tool: item.tool || '工具', result: item }" :live="live" result-only />
+      <ConversationTool v-if="item.role === 'toolResult'" :call="{ tool: item.tool || t('runs.tool'), result: item }" :live="live" result-only />
       <template v-else-if="item.role">
         <header>
           <template v-if="item.role === 'user'">
-            <UserRound /><strong>用户指令</strong>
-            <span v-if="page === 1 && i === 0 && fallback">任务快照</span>
+            <UserRound /><strong>{{ t('runs.prompt') }}</strong>
+            <span v-if="page === 1 && i === 0 && fallback">{{ t('runs.taskSnapshot') }}</span>
           </template>
           <template v-else>
-            <Bot /><strong>助手</strong><span v-if="item.turn">第 {{ item.turn }} 轮</span>
+            <Bot /><strong>{{ t('runs.assistant') }}</strong><span v-if="item.turn">{{ t('runs.turn', { turn: item.turn }) }}</span>
           </template>
-          <button v-if="item.text" :aria-label="item.role === 'user' ? '复制用户指令' : '复制助手回复'" @click="copy(item.text, i)">
-            <Copy />{{ copied === String(i) ? '已复制' : '复制' }}
+          <button v-if="item.text" :aria-label="item.role === 'user' ? t('runs.copyPrompt') : t('runs.copyReply')" @click="copy(item.text, i)">
+            <Copy />{{ copied === String(i) ? t('common.copied') : t('common.copy') }}
           </button>
         </header>
         <div v-if="item.text" class="body">
           <strong v-if="page === 1 && !i && !fallback && instruction.goal && item.text.includes(instruction.goal) && item.text !== instruction.goal" class="mb-2 block">{{ instruction.goal }}</strong>
           <div class="whitespace-pre-wrap">{{ item.text }}</div>
         </div>
-        <p v-else-if="!item.calls?.length" class="note">{{ item.stopReason === 'error' ? '模型响应失败' : '没有可展示的文本' }}</p>
+        <p v-else-if="!item.calls?.length" class="note">{{ item.stopReason === 'error' ? t('runs.modelFailed') : t('runs.emptyText') }}</p>
         <ConversationTool v-for="(call,j) in item.calls" :key="call.id || j" :call="call" :live="live" />
       </template>
-      <p v-if="item.truncated && item.role !== 'toolResult'" class="note">{{ item.role ? '内容已截断' : '单条消息过大，已跳过' }}</p>
+      <p v-if="item.truncated && item.role !== 'toolResult'" class="note">{{ item.role ? t('runs.truncated') : t('runs.largeMessage') }}</p>
     </article>
-    <p v-if="live && rows.length === 1" class="note">等待模型回复…</p>
-    <p v-if="copied === '失败'" role="status">复制失败</p>
+    <p v-if="live && rows.length === 1" class="note">{{ t('runs.awaiting') }}</p>
+    <p v-if="copied === 'failed'" role="status">{{ t('common.copyFailed') }}</p>
   </section>
 </template>
 

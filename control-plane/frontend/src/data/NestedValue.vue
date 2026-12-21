@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '@/i18n'
 import { computed, ref } from 'vue'
 import type { Schema } from '@/datasets/model'
 import { nested, text } from './model'
@@ -20,7 +21,7 @@ const entries = computed(() => {
         <span class="text-muted-foreground" :title="item.key">{{ item.schema?.title || item.key }}</span>
         <NestedValue :value="item.value" :schema="item.schema" :depth="(depth ?? 0)+1" />
       </div>
-      <button v-if="Array.isArray(value) && value.length>limit" class="text-xs underline" @click="limit+=50">显示更多</button>
+      <button v-if="Array.isArray(value) && value.length>limit" class="text-xs underline" @click="limit+=50">{{ t('common.more') }}</button>
     </div>
   </details>
   <span v-else>{{ text(value) }}</span>

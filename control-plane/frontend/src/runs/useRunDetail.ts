@@ -1,3 +1,4 @@
+import { t, useNotice } from '@/i18n'
 import { onUnmounted, ref, shallowRef } from 'vue'
 import { createParser } from 'eventsource-parser'
 import { api, message, request } from '@/lib/api'
@@ -7,7 +8,7 @@ import { active, type Progress, type RunDetail, type Status, type WorkerEvent } 
 export function useRunDetail(id: string, changed: () => void) {
   const run = shallowRef<RunDetail>()
   const events = shallowRef<WorkerEvent[]>([])
-  const error = ref('')
+  const error = useNotice()
   const connection = ref('')
   const sink = ref('')
   const path = `runs/${id}`
@@ -46,7 +47,7 @@ export function useRunDetail(id: string, changed: () => void) {
       await readProgress(sequence)
     } catch (e) {
       if (signal.aborted || sequence !== version) return
-      error.value = message(e)
+      error.value = () => message(e)
       if (prior && active(prior) && !stream) retry = window.setTimeout(refresh, 5000)
     }
   }
@@ -60,7 +61,7 @@ export function useRunDetail(id: string, changed: () => void) {
         error.value = ''
       }
     } catch (e) {
-      if (!signal.aborted && sequence === version) error.value = `进度读取失败：${message(e)}`
+      if (!signal.aborted && sequence === version) error.value = () => t('runs.progressFailed', { error: message(e) })
     }
   }
 
@@ -78,14 +79,14 @@ export function useRunDetail(id: string, changed: () => void) {
   async function subscribe() {
     window.clearTimeout(retry)
     const subscription = stream = new AbortController()
-    connection.value = last ? '正在重连' : '正在连接'
+    connection.value = last ? 'runs.reconnecting' : 'runs.connecting'
     try {
       const response = await request(`${path}/stream`, {
         headers: { Accept: 'text/event-stream', 'Last-Event-ID': String(last) }, signal: subscription.signal,
       })
       if (subscription.signal.aborted) return
       if (!response.body || !response.headers.get('content-type')?.includes('text/event-stream')) throw Error()
-      connection.value = '实时连接'
+      connection.value = 'runs.live'
       const parser = createParser({ onEvent(item) {
         if (subscription.signal.aborted) return
         if (item.event === 'status') {
@@ -113,7 +114,7 @@ export function useRunDetail(id: string, changed: () => void) {
       if (stream === subscription && !signal.aborted) {
         subscription.abort()
         stream = undefined
-        connection.value = '连接中断，正在重连'
+        connection.value = 'runs.interrupted'
         retry = window.setTimeout(refresh, 2500)
       }
     }

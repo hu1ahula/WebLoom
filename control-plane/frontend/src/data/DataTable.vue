@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, useNotice } from '@/i18n'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ChevronRight, Copy } from '@lucide/vue'
 import NestedValue from './NestedValue.vue'
@@ -6,7 +7,7 @@ import { cell, clamp, json, link, numberField, stamp, text, title, type Row, typ
 const props = defineProps<{ rows: Row[]; visible: Column[]; columns: Column[]; offset?: number }>()
 const emit = defineEmits<{ viewport: [index: number, edge: -1 | 0 | 1] }>()
 const scroller = ref<HTMLDivElement>()
-const expanded = ref(-1), raw = ref(false), notice = ref('')
+const expanded = ref(-1), raw = ref(false), notice = useNotice()
 const width = ref(0)
 let observer: ResizeObserver | undefined, timer: ReturnType<typeof setTimeout>
 onMounted(() => {
@@ -75,8 +76,8 @@ function toggle(i: number) {
 async function copy(value: unknown) {
   try {
     await navigator.clipboard.writeText(typeof value === 'string' ? value : json(value))
-    notice.value = '已复制'
-  } catch { notice.value = '复制失败，请手动复制' }
+    notice.value = () => t('common.copied')
+  } catch { notice.value = () => t('common.copyManually') }
   clearTimeout(timer)
   timer = setTimeout(() => { notice.value = '' }, 1600)
 }
@@ -88,32 +89,32 @@ const displayed = computed(() => props.rows.map(row => props.visible.map(col => 
 </script>
 <template>
   <div ref="scroller" class="data-scroll" @scroll="scroll">
-    <table class="data-table" :style="{ width: `${tableWidth}px` }" aria-label="采集数据">
+    <table class="data-table" :style="{ width: `${tableWidth}px` }" :aria-label="t('data.records')">
       <colgroup><col style="width:44px" /><col v-for="(col,i) in visible" :key="col.name" :style="{ width: `${layout[i]}px` }" /></colgroup>
-      <thead><tr><th><span class="sr-only">展开</span></th>
+      <thead><tr><th><span class="sr-only">{{ t('common.expand') }}</span></th>
         <th v-for="(col, index) in visible" :key="col.name" :class="{ numeric: numberField(col) }" :title="col.label ? `${col.name} · ${col.description}` : col.description || col.name">
           <span class="block truncate">{{ title(col) }}</span>
-          <button class="resize-col" :aria-label="`调整 ${title(col)} 列宽`" @pointerdown.prevent="start($event, col, index)" @pointermove="resize" @lostpointercapture="drag = undefined"
+          <button class="resize-col" :aria-label="t('data.resize', { column: title(col) })" @pointerdown.prevent="start($event, col, index)" @pointermove="resize" @lostpointercapture="drag = undefined"
             @keydown.left.prevent="col.width = clamp(layout[index]! - 15)" @keydown.right.prevent="col.width = clamp(layout[index]! + 15)" @dblclick="col.width = undefined" />
         </th>
       </tr></thead>
       <tbody>
         <template v-for="(row,i) in rows" :key="(offset ?? 0) + i">
           <tr class="data-line" :class="{ expanded: expanded === i }" @click="toggle(i)">
-            <td><button :aria-label="`${expanded === i ? '收起' : '展开'}第 ${(offset ?? 0) + i + 1} 条`" :aria-expanded="expanded === i" @click.stop="toggle(i)"><ChevronRight :class="{ 'rotate-90': expanded === i }" /></button></td>
+            <td><button :aria-label="t(expanded === i ? 'data.collapseRow' : 'data.expandRow', { row: (offset ?? 0) + i + 1 })" :aria-expanded="expanded === i" @click.stop="toggle(i)"><ChevronRight :class="{ 'rotate-90': expanded === i }" /></button></td>
             <td v-for="(item,j) in displayed[i]" :key="visible[j]!.name" :class="{ numeric: numberField(visible[j]!), faint: item.empty || visible[j]!.name === stamp.name }">
               <div class="cell" :title="item.text">
                 <a v-if="item.href" :href="item.href" class="truncate" target="_blank" rel="noopener noreferrer" @click.stop>{{ item.text }}</a>
                 <span v-else class="truncate">{{ item.text }}</span>
-                <button class="cell-copy" :aria-label="`复制 ${title(visible[j]!)}`" @click.stop="copy(item.value)"><Copy /></button>
+                <button class="cell-copy" :aria-label="t('common.copyValue', { value: title(visible[j]!) })" @click.stop="copy(item.value)"><Copy /></button>
               </div>
             </td>
           </tr>
           <tr v-if="expanded === i"><td :colspan="visible.length + 1" class="data-detail">
             <div :style="{ width: `${Math.min(width, tableWidth)}px` }">
               <div class="detail-tabs flex items-center text-xs text-muted-foreground">
-                <button :aria-pressed="!raw" @click="raw = false">字段视图</button><button :aria-pressed="raw" @click="raw = true">原始 JSON</button>
-                <button class="ml-auto flex items-center gap-1.5" @click="copy(row.data)"><Copy />复制 JSON</button>
+                <button :aria-pressed="!raw" @click="raw = false">{{ t('data.fieldView') }}</button><button :aria-pressed="raw" @click="raw = true">{{ t('data.raw') }}</button>
+                <button class="ml-auto flex items-center gap-1.5" @click="copy(row.data)"><Copy />{{ t('data.copyJson') }}</button>
               </div>
               <pre v-if="raw">{{ json(row.data) }}</pre>
               <dl v-else><template v-for="col in columns" :key="col.name">

@@ -1,3 +1,4 @@
+import { t, useNotice } from '@/i18n'
 import { computed, onUnmounted, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { api, message } from '@/lib/api'
 import type { Live, Range, Stats } from './model'
@@ -8,7 +9,7 @@ const auto = ref(true)
 
 function source<T>(path: Ref<string>, interval: number) {
   const data = shallowRef<T>()
-  const error = ref(''), loading = ref(false)
+  const error = useNotice(), loading = ref(false)
   let request: AbortController | undefined
   let timer: number | undefined, due = 0
   function schedule() {
@@ -28,7 +29,7 @@ function source<T>(path: Ref<string>, interval: number) {
       data.value = value
       error.value = ''
     } catch (e) {
-      if (!controller.signal.aborted) error.value = message(e)
+      if (!controller.signal.aborted) error.value = () => message(e)
     } finally {
       if (!controller.signal.aborted) {
         loading.value = false
@@ -64,9 +65,9 @@ export function useOverview() {
     const { range, start, end } = selection
     if (range !== 'custom') return ''
     const days = (Date.parse(end)-Date.parse(start))/86400000
-    if (!Number.isFinite(days) || days < 0) return '请选择有效的起止日期'
-    if (days >= 90) return '最多选择 90 天'
-    if (today.value && end > today.value) return '不能选择未来日期'
+    if (!Number.isFinite(days) || days < 0) return t('overview.invalidDates')
+    if (days >= 90) return t('overview.maxDays')
+    if (today.value && end > today.value) return t('overview.future')
     return ''
   })
   const path = computed(() => {

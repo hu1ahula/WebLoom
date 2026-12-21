@@ -1,8 +1,9 @@
+import { locale, t } from '@/i18n'
 import { dateTime, type WorkerEvent } from './model'
 
 export const kinds = {
-  system: ['系统', '#90949d'], model: ['模型', '#4a88e8'], tool: ['工具', '#9366df'],
-  submit: ['提交', '#1aaa82'], file: ['文件', '#e99b36'], error: ['异常', '#e45353'],
+  system: ['runs.system', '#90949d'], model: ['common.model', '#4a88e8'], tool: ['runs.tool', '#9366df'],
+  submit: ['runs.submit', '#1aaa82'], file: ['runs.file', '#e99b36'], error: ['runs.error', '#e45353'],
 } as const
 export type Kind = keyof typeof kinds
 export interface Span { start: WorkerEvent; end?: WorkerEvent; turn?: number }
@@ -49,16 +50,25 @@ export function kind({ start, end }: Span): Kind {
   if (e.type === 'turn.start' || e.type === 'model.response') return 'model'
   return 'system'
 }
+const events = new Map(Object.entries({
+  'run.start': 'runs.event.runStart', 'pi.start': 'runs.event.piStart', 'turn.start': 'runs.event.turnStart',
+  'model.response': 'runs.event.modelResponse', 'tool.start': 'runs.event.toolStart', 'tool.end': 'runs.event.toolEnd',
+  'pi.diagnostic': 'runs.event.diagnostic', 'run.end': 'runs.event.runEnd',
+}))
+export function eventName(type: string) {
+  const key = events.get(type)
+  return key ? t(key) : type
+}
 export function name({ start, end }: Span) {
-  return start.tool?.replace(/^mcp__playwright__/, '') || end?.type || start.type
+  return start.tool?.replace(/^mcp__playwright__/, '') || eventName(end?.type || start.type)
 }
 export function clock(at: string) {
-  return dateTime(at).slice(11) + '.' + String(new Date(at).getMilliseconds()).padStart(3, '0')
+  return dateTime(at, 'clock')
 }
 export function elapsed({ start, end }: Span) {
   const ms = (end ?? start).durationMs ?? (end ? Date.parse(end.at) - Date.parse(start.at) : undefined)
   if (ms == null || ms < 0) return ''
-  return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(3)} s`
+  return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toLocaleString(locale.value, { minimumFractionDigits: 3, maximumFractionDigits: 3 })} s`
 }
 
 // Reserve a clickable minimum width and move colliding blocks to the next lane.

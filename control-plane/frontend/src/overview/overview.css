@@ -36,13 +36,13 @@
     padding: 4px var(--pad); color: var(--muted-foreground);
   }
   .live-metrics a + a, .stats-metrics > div + div { border-left: 1px solid var(--border); }
-  .live-metrics span { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .live-metrics span { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
   .live-metrics strong { white-space: nowrap; }
   .live-metrics .running { --dot: var(--primary); }
   .live-metrics .queued { --dot: #97a3b8; }
   .live-metrics .completed { --dot: #24a582; }
   .live-metrics .failed { --dot: #db5555; }
-  .live-metrics span::before { content: ''; width: 3px; height: 12px; border-radius: 2px; background: var(--dot); }
+  .live-metrics span::before { content: ''; flex: none; width: 3px; height: 12px; border-radius: 2px; background: var(--dot); }
   .live-metrics strong, .stats-metrics dd { font-weight: 580; letter-spacing: -.035em; line-height: 1.25; }
   .live-metrics strong { color: var(--foreground); font-size: clamp(20px, 2.1cqw, 28px); }
   .overview a:hover, .live-metrics a:hover strong { color: var(--primary); }
@@ -75,7 +75,9 @@
 
   @container overview (width < 800px) {
     .dash-grid { grid-template-columns: minmax(0, 1fr); }
+    .live-metrics { align-items: stretch; padding-block: 10px; }
     .live-metrics a { flex-direction: column; padding: 0 4px; }
+    .live-metrics span { text-align: center; flex: 1; }
     .dash-refresh > span { display: none; }
     .dash-heading > span { order: 1; width: 100%; }
   }
@@ -85,7 +87,7 @@
     .live-metrics span { gap: 5px; font-size: 12px; }
     .live-metrics strong { font-size: clamp(14px, 4.9cqw, 20px); }
     .dash-ranges { width: 100%; gap: 4px; margin-top: 4px; order: 2; }
-    .dash-ranges button { flex: 1; padding: 8px 0; white-space: nowrap; }
+    .dash-ranges button { flex: 1 1 auto; padding: 8px 0; overflow-wrap: anywhere; }
     .stats-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; }
     .stats-metrics > div:nth-child(odd) { border: 0; }
     .stats-metrics dd { font-size: clamp(18px, 5.6cqw, 23px); }

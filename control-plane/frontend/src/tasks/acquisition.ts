@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { keys, type Schema } from '@/datasets/model'
 import type { Rules } from './model'
 
@@ -11,7 +12,7 @@ export function fields(schema: Schema) {
     if (path) {
       let item = s, suffix = ''
       while (item.items) { item = item.items; suffix += '[]' }
-      list.push({ path, parents, label: s.title || (path.endsWith('[]') ? '数组元素' : path.split('.').pop()!),
+      list.push({ path, parents, label: s.title || (path.endsWith('[]') ? t('datasets.arrayItem') : path.split('.').pop()!),
         type: item.type + suffix, required, description: s.description?.trim() ?? '', leaf: !s.properties && !s.items })
       parents = [...parents, path]
     }
@@ -31,7 +32,7 @@ export function resolve(list: Field[], overrides: Rules) {
     const value = own || fallback
     inherited.set(f.path, { value, custom: !!own || !!parent?.custom })
     if (value && value !== parent?.value) rules[f.path] = value
-    return { ...f, value, fallback, source: !parent?.custom && f.description ? '字段说明' : fallback ? '继承上级' : '' }
+    return { ...f, value, fallback, source: !parent?.custom && f.description ? 'tasks.fieldDescription' : fallback ? 'tasks.inherited' : '' }
   })
   return { rows, rules, missing: rows.find(r => r.leaf && !r.value) }
 }

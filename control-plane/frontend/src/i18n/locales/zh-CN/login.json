@@ -1,0 +1,16 @@
+{
+  "confirmSignOut": "退出登录将丢弃未保存的编辑，确定退出吗？",
+  "signOut": "退出登录",
+  "checkFailed": "无法确认登录状态：{error}",
+  "logoutFailed": "退出失败，请重试",
+  "crypto": "登录需要 Web Crypto，请使用支持该功能的浏览器，通过 HTTPS 或本机 localhost 访问。",
+  "unconfirmed": "未能确认登录，请检查浏览器 Cookie 设置和服务连接。",
+  "welcome": "欢迎回来",
+  "username": "用户名",
+  "password": "密码",
+  "hide": "隐藏密码",
+  "show": "显示密码",
+  "busy": "登录中…",
+  "signIn": "登录",
+  "reconnect": "重新连接"
+}

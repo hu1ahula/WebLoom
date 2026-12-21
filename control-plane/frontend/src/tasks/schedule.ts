@@ -1,5 +1,7 @@
-export const frequencies = { interval: '每隔 N 分钟', hour: '每小时', day: '每天', week: '每周', month: '每月', custom: '自定义 Cron' }
-export const weekdays = ['周日','周一','周二','周三','周四','周五','周六']
+import { t } from '@/i18n'
+import { platformTime } from '@/i18n/format'
+export const frequencies = { interval: 'tasks.modes.interval', hour: 'tasks.modes.hour', day: 'tasks.modes.day', week: 'tasks.modes.week', month: 'tasks.modes.month', custom: 'tasks.modes.custom' }
+export const weekdays = ['tasks.sun','tasks.mon','tasks.tue','tasks.wed','tasks.thu','tasks.fri','tasks.sat']
 export type Schedule = { mode: keyof typeof frequencies; minutes: number; time: string; weekday: number; day: number; custom: string }
 export function decode(cron: string | null) {
   const plan: Schedule = { mode: 'day', minutes: 15, time: '09:00', weekday: 1, day: 1, custom: cron ?? '0 9 * * *' }
@@ -27,15 +29,16 @@ export function encode(p: Schedule) {
   return `${minute} ${p.mode === 'hour' ? '*' : hour} ${p.mode === 'month' ? p.day : '*'} * ${p.mode === 'week' ? p.weekday : '*'}`
 }
 export function scheduleLabel(cron: string | null, enabled: boolean) {
-  if (cron === null) return '手动执行'
-  if (!enabled) return '已暂停'
+  if (cron === null) return t('tasks.manual')
+  if (!enabled) return t('tasks.paused')
   const p = decode(cron)
+  const time = platformTime(`2000-01-01T${p.time}:00`, 'hour')
   switch (p.mode) {
-    case 'interval': return `每隔 ${p.minutes} 分钟`
-    case 'hour': return `每小时 ${p.time.slice(-2)} 分`
-    case 'day': return `每天 ${p.time}`
-    case 'week': return `每${weekdays[p.weekday]} ${p.time}`
-    case 'month': return `每月 ${p.day} 日 ${p.time}`
+    case 'interval': return t('tasks.every', { count: p.minutes })
+    case 'hour': return t('tasks.hourly', { minute: p.time.slice(-2) })
+    case 'day': return t('tasks.daily', { time })
+    case 'week': return t('tasks.weekly', { day: t(weekdays[p.weekday]!), time })
+    case 'month': return t('tasks.monthly', { day: p.day, time })
     default: return cron
   }
 }

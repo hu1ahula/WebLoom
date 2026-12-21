@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '@/i18n'
 import { computed, ref } from 'vue'
 import { ChevronRight, CodeXml, Copy, Wrench } from '@lucide/vue'
 import type { Call } from './conversation'
@@ -9,8 +10,8 @@ const copied = ref('')
 const script = computed(() => props.call.tool === 'codemode' && typeof props.call.args?.code === 'string')
 const input = computed(() => script.value ? String(props.call.args!.code) : JSON.stringify(props.call.args, null, 2))
 const state = computed(() => {
-  if (props.call.result) return props.call.result.isError ? '失败' : '成功'
-  return props.live ? '等待结果' : '本页无返回'
+  if (props.call.result) return props.call.result.isError ? t('runs.failed') : t('runs.success')
+  return props.live ? t('runs.waiting') : t('runs.noResultPage')
 })
 // Render tokens as text; never insert HTML from the model or visited site.
 const tokens = computed(() => {
@@ -31,7 +32,7 @@ async function copy(text: string, label: string) {
   try {
     await navigator.clipboard.writeText(text)
     copied.value = label
-  } catch { copied.value = '复制失败' }
+  } catch { copied.value = 'failed' }
 }
 </script>
 
@@ -40,29 +41,29 @@ async function copy(text: string, label: string) {
     <button class="head" :aria-expanded="open" @click="open = !open">
       <ChevronRight class="size-3.5" :class="{ 'rotate-90': open }" />
       <CodeXml v-if="call.tool === 'codemode'" class="size-4" /><Wrench v-else class="size-3.5" />
-      <span class="min-w-0 text-left font-medium">{{ resultOnly ? '工具返回 · ' : '' }}{{ call.tool === 'codemode' ? 'Code Mode' : call.tool }}</span>
+      <span class="min-w-0 text-left font-medium">{{ resultOnly ? t('runs.resultPrefix') : '' }}{{ call.tool === 'codemode' ? 'Code Mode' : call.tool }}</span>
       <span class="ml-auto text-xs whitespace-nowrap" :class="call.result?.isError ? 'text-red-500' : call.result ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'">{{ state }}</span>
     </button>
     <div v-if="open" class="border-t px-3 pb-3">
       <template v-if="!resultOnly">
         <div class="caption">
-          {{ script ? 'JavaScript' : '调用参数' }}
-          <button v-if="input" @click="copy(input, 'input')"><Copy />{{ copied === 'input' ? '已复制' : '复制参数' }}</button>
+          {{ script ? 'JavaScript' : t('runs.arguments') }}
+          <button v-if="input" @click="copy(input, 'input')"><Copy />{{ copied === 'input' ? t('common.copied') : t('runs.copyArgs') }}</button>
         </div>
         <pre v-if="script"><span v-for="(token,i) in tokens" :key="i" :class="token.style">{{ token.text }}</span></pre>
         <pre v-else-if="input">{{ input }}</pre>
-        <p v-else>{{ call.argsOmitted === 'size' ? '参数过大，已省略' : call.argsOmitted === 'credentials' ? '可能包含凭证，已隐藏' : '未记录参数' }}</p>
+        <p v-else>{{ call.argsOmitted === 'size' ? t('runs.tooLarge') : call.argsOmitted === 'credentials' ? t('runs.sensitive') : t('runs.noArgs') }}</p>
       </template>
       <template v-if="call.result">
         <div class="caption">
-          {{ live ? '执行摘要' : '工具返回' }}
-          <button v-if="call.result.text" @click="copy(call.result.text, 'result')"><Copy />{{ copied === 'result' ? '已复制' : '复制返回' }}</button>
+          {{ live ? t('runs.summary') : t('runs.result') }}
+          <button v-if="call.result.text" @click="copy(call.result.text, 'result')"><Copy />{{ copied === 'result' ? t('common.copied') : t('runs.copyResult') }}</button>
         </div>
         <pre v-if="call.result.text">{{ call.result.text }}</pre>
-        <p v-else>{{ live ? '执行结束后可查看归档的返回文本' : '未记录返回文本' }}</p>
-        <p v-if="call.result.truncated">内容已截断</p>
+        <p v-else>{{ live ? t('runs.afterEnd') : t('runs.noOutput') }}</p>
+        <p v-if="call.result.truncated">{{ t('runs.truncated') }}</p>
       </template>
-      <p v-if="copied === '复制失败'" role="status">{{ copied }}</p>
+      <p v-if="copied === 'failed'" role="status">{{ t('common.copyFailed') }}</p>
     </div>
   </div>
 </template>

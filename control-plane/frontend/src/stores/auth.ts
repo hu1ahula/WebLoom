@@ -1,3 +1,4 @@
+import { t, useNotice } from '@/i18n'
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { api, message, request } from '@/lib/api'
@@ -8,7 +9,7 @@ type Session = { enabled: boolean; authenticated: boolean; username?: string; ex
 export const useAuth = defineStore('auth', () => {
   const session = shallowRef<Session>()
   const allowed = computed(() => session.value?.enabled === false || session.value?.authenticated === true)
-  const error = ref(''), busy = ref(false)
+  const error = useNotice(), busy = ref(false)
   let timer: number | undefined
   let generation = 0
 
@@ -39,7 +40,7 @@ export const useAuth = defineStore('auth', () => {
         (state.authenticated && (!state.username || !Number.isFinite(state.expiresInMs)))) throw Error()
       update(state)
     } catch (e) {
-      if (id === generation && !session.value) error.value = `无法确认登录状态：${message(e)}`
+      if (id === generation && !session.value) error.value = () => t('login.checkFailed', { error: message(e) })
     }
   }
   async function logout() {
@@ -49,8 +50,9 @@ export const useAuth = defineStore('auth', () => {
     try {
       await request('auth/logout', { method: 'POST' })
       invalidate()
-    } catch { error.value = '退出失败，请重试' }
+    } catch { error.value = () => t('login.logoutFailed') }
     finally { busy.value = false }
   }
-  return { session, allowed, busy, error, check, logout, invalidate }
+  function setError(detail: () => string) { error.value = detail }
+  return { session, allowed, busy, error, setError, check, logout, invalidate }
 })

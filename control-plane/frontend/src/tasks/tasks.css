@@ -31,9 +31,7 @@
     .task-history td, .task-history td:first-child { width: auto; border: 0; padding: 0; }
     .task-history td:first-child { grid-column: span 2; text-align: left; }
     .task-history td:nth-child(n+3) { color: var(--muted-foreground); font-size: 12px; text-align: left; }
-    .task-history td:nth-child(3)::before { content: '已提交 '; }
-    .task-history td:nth-child(4)::before { content: '耗时 '; }
-    .task-history td:nth-child(5)::before { content: '费用 '; }
+    .task-history td[data-label]::before { content: attr(data-label) ' '; }
     .task-info dl { grid-template-columns: 90px 1fr; gap: 10px; }
   }
   @container datasets (width < 810px) {
@@ -56,7 +54,7 @@
     .task-table td:nth-child(4) { grid-area: 1/2; }
     .task-table td:last-child { grid-area: 1/3; }
     .task-table td:nth-child(5) { display: block; grid-column: 1/-1; }
-    .task-table td:nth-child(5)::before { content: '下次执行　'; }
+    .task-table td:nth-child(5)::before { content: attr(data-label) ' '; }
     .task-table td:nth-child(3) { grid-column: 2/4; }
   }
   @container datasets (width < 405px) {

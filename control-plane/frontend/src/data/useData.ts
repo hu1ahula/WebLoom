@@ -1,3 +1,4 @@
+import { t, useNotice } from '@/i18n'
 import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { parse } from 'lossless-json'
 import { useRoute, useRouter } from 'vue-router'
@@ -17,7 +18,7 @@ export function useData() {
   const search = ref(''), keyword = ref('')
   const page = ref(1), size = ref(50), total = ref(0)
   const rows = shallowRef<Row[]>([])
-  const loading = ref(true), error = ref('')
+  const loading = ref(true), error = useNotice()
   const base = computed(() => `datasets/${dataset.value?.id}/records`)
   const filtered = computed(() => !!(task.value || run.value || search.value || dates.range))
   const params = computed(() => {
@@ -43,7 +44,7 @@ export function useData() {
   }
   function choose(v: Choice | undefined) {
     if (!v?.name || v.id === dataset.value?.id) return
-    if (!v.jsonSchema) { error.value = '数据集缺少 JSON Schema，请检查后端版本和迁移 004'; return }
+    if (!v.jsonSchema) { error.value = () => t('data.schemaMissing'); return }
     reset()
     dataset.value = { id: v.id, name: v.name, jsonSchema: v.jsonSchema }
     columns.value = columnsFor(dataset.value)
@@ -65,7 +66,7 @@ export function useData() {
       const taskId = route.query.taskId
       let selected: Choice | undefined
       if (typeof taskId === 'string' && taskId && first) {
-        if (!/^[a-f0-9-]{36}$/i.test(taskId)) throw new ApiError('任务 ID 无效', 400)
+        if (!/^[a-f0-9-]{36}$/i.test(taskId)) throw new ApiError(() => t('tasks.invalidId'), 400)
         selected = { id: taskId }
         try {
           const info = await api<Choice>(`tasks/${taskId}`, { signal })
@@ -73,7 +74,7 @@ export function useData() {
         } catch (e) { if (!(e instanceof ApiError && e.status === 404)) throw e }
       }
       if (!signal.aborted) { choose(first); task.value = selected }
-    } catch (e) { if (!signal.aborted) error.value = message(e) }
+    } catch (e) { if (!signal.aborted) error.value = () => message(e) }
     finally { if (!signal.aborted) loading.value = false }
   }
   async function load(clear: boolean) {
@@ -91,7 +92,7 @@ export function useData() {
       if (!data.items.length && page.value > 1) { page.value = 1; return }
       total.value = Number(data.total)
       rows.value = data.items
-    } catch (e) { if (!signal.aborted) error.value = message(e) }
+    } catch (e) { if (!signal.aborted) error.value = () => message(e) }
     finally { if (!signal.aborted) loading.value = false }
   }
   function refresh() {
